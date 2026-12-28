@@ -9,6 +9,7 @@ import {
   type UpdateAuthConfigRequest,
 } from '@insforge/shared-schemas';
 import { URL } from 'url';
+import { isHostedAuthUrl, isLoopbackUrl } from '@/services/auth/hosted-auth-urls.js';
 import {
   emailProviderNotConfiguredError,
   hasAvailableEmailProvider,
@@ -53,7 +54,13 @@ export class AuthConfigService {
           require_special_char as "requireSpecialChar",
           verify_email_method as "verifyEmailMethod",
           reset_password_method as "resetPasswordMethod",
-          disable_signup as "disableSignup"
+          disable_signup as "disableSignup",
+          password_sign_in_enabled as "passwordSignInEnabled",
+          email_code_sign_in_enabled as "emailCodeSignInEnabled",
+          magic_link_sign_in_enabled as "magicLinkSignInEnabled",
+          app_name as "appName",
+          app_logo_url as "appLogoUrl",
+          brand_color as "brandColor"
          FROM auth.config
          LIMIT 1`
       );
@@ -71,6 +78,12 @@ export class AuthConfigService {
           verifyEmailMethod: 'code' as const,
           resetPasswordMethod: 'code' as const,
           disableSignup: false,
+          passwordSignInEnabled: true,
+          emailCodeSignInEnabled: true,
+          magicLinkSignInEnabled: true,
+          appName: null,
+          appLogoUrl: null,
+          brandColor: null,
         };
       }
 
@@ -104,6 +117,12 @@ export class AuthConfigService {
           reset_password_method as "resetPasswordMethod",
           allowed_redirect_urls as "allowedRedirectUrls",
           disable_signup as "disableSignup",
+          password_sign_in_enabled as "passwordSignInEnabled",
+          email_code_sign_in_enabled as "emailCodeSignInEnabled",
+          magic_link_sign_in_enabled as "magicLinkSignInEnabled",
+          app_name as "appName",
+          app_logo_url as "appLogoUrl",
+          brand_color as "brandColor",
           created_at as "createdAt",
           updated_at as "updatedAt"
          FROM auth.config
@@ -126,6 +145,12 @@ export class AuthConfigService {
           resetPasswordMethod: 'code' as const,
           allowedRedirectUrls: [],
           disableSignup: false,
+          passwordSignInEnabled: true,
+          emailCodeSignInEnabled: true,
+          magicLinkSignInEnabled: true,
+          appName: null,
+          appLogoUrl: null,
+          brandColor: null,
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
         };
@@ -231,6 +256,36 @@ export class AuthConfigService {
         values.push(input.disableSignup);
       }
 
+      if (input.passwordSignInEnabled !== undefined) {
+        updates.push(`password_sign_in_enabled = $${paramCount++}`);
+        values.push(input.passwordSignInEnabled);
+      }
+
+      if (input.emailCodeSignInEnabled !== undefined) {
+        updates.push(`email_code_sign_in_enabled = $${paramCount++}`);
+        values.push(input.emailCodeSignInEnabled);
+      }
+
+      if (input.magicLinkSignInEnabled !== undefined) {
+        updates.push(`magic_link_sign_in_enabled = $${paramCount++}`);
+        values.push(input.magicLinkSignInEnabled);
+      }
+
+      if (input.appName !== undefined) {
+        updates.push(`app_name = $${paramCount++}`);
+        values.push(input.appName);
+      }
+
+      if (input.appLogoUrl !== undefined) {
+        updates.push(`app_logo_url = $${paramCount++}`);
+        values.push(input.appLogoUrl);
+      }
+
+      if (input.brandColor !== undefined) {
+        updates.push(`brand_color = $${paramCount++}`);
+        values.push(input.brandColor);
+      }
+
       if (!updates.length) {
         await client.query('COMMIT');
         // Return current config if no updates
@@ -255,6 +310,12 @@ export class AuthConfigService {
            reset_password_method as "resetPasswordMethod",
            allowed_redirect_urls as "allowedRedirectUrls",
            disable_signup as "disableSignup",
+           password_sign_in_enabled as "passwordSignInEnabled",
+           email_code_sign_in_enabled as "emailCodeSignInEnabled",
+           magic_link_sign_in_enabled as "magicLinkSignInEnabled",
+           app_name as "appName",
+           app_logo_url as "appLogoUrl",
+           brand_color as "brandColor",
            created_at as "createdAt",
            updated_at as "updatedAt"`,
         values
@@ -410,6 +471,11 @@ export class AuthConfigService {
    * default for better developer experience).
    */
   async validateRedirectUrl(urlStr: string): Promise<boolean> {
+    // The hosted auth pages redirect to themselves (email links, test sign-ins).
+    if (isHostedAuthUrl(urlStr)) {
+      return true;
+    }
+
     const config = await this.getAuthConfig();
     const allowedRedirectUrls = config.allowedRedirectUrls;
 
@@ -426,5 +492,32 @@ export class AuthConfigService {
     }
 
     return allowedRedirectUrls.some((pattern) => this.matchesGlobPattern(pattern, targetUrl));
+  }
+
+  /**
+   * Strict variant for the hosted sign-in pages and magic links, where the sign-in URL
+   * is shareable: whoever crafts it picks both the redirect target and the PKCE challenge,
+   * so an unlisted target would hand them a victim's session.
+   *
+   * Unlike {@link validateRedirectUrl}, an empty allowlist permits only loopback URLs
+   * (local development) and the hosted pages themselves.
+   */
+  async validateHostedRedirectUrl(urlStr: string): Promise<boolean> {
+    if (isHostedAuthUrl(urlStr) || isLoopbackUrl(urlStr)) {
+      return true;
+    }
+
+    // The pages navigate to this URL from script, so a wildcard must never let one
+    // that executes code through.
+    if (/^\s*(javascript|data|vbscript|blob):/i.test(urlStr)) {
+      return false;
+    }
+
+    const { allowedRedirectUrls } = await this.getAuthConfig();
+    if (!allowedRedirectUrls?.length) {
+      return false;
+    }
+
+    return this.validateRedirectUrl(urlStr);
   }
 }

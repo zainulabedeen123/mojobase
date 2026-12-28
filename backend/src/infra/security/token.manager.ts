@@ -338,9 +338,15 @@ export class TokenManager {
    * signing a token that fails remotely with nothing an operator can act on.
    *
    * @param feature Subject of the off-cloud message, e.g. 'Cloud database access'.
+   * @param available Whether this deployment has that relationship. Shared OAuth also has
+   *   it on a self-hosted platform console, which holds each project's JWT_SECRET.
    */
-  signCloudToken(feature: string, errorCode: ErrorCode = ERROR_CODES.INTERNAL_ERROR): string {
-    if (!isCloudEnvironment()) {
+  signCloudToken(
+    feature: string,
+    errorCode: ErrorCode = ERROR_CODES.INTERNAL_ERROR,
+    available: boolean = isCloudEnvironment()
+  ): string {
+    if (!available) {
       throw new AppError(
         `${feature} is only available on InsForge Cloud projects.`,
         500,

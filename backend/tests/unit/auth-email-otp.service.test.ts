@@ -14,6 +14,8 @@ const mocks = vi.hoisted(() => ({
   },
   createEmailOTP: vi.fn(),
   consumeNumericOTP: vi.fn(),
+  verifyEmailOTPWithToken: vi.fn(),
+  validateHostedRedirectUrl: vi.fn(),
   sendWithTemplate: vi.fn(),
   getAuthConfig: vi.fn(),
   generateAccessToken: vi.fn(),
@@ -42,6 +44,7 @@ vi.mock('../../src/services/auth/auth-config.service.js', () => ({
     getInstance: () => ({
       getAuthConfig: mocks.getAuthConfig,
       validateRedirectUrl: vi.fn().mockResolvedValue(true),
+      validateHostedRedirectUrl: mocks.validateHostedRedirectUrl,
     }),
   },
 }));
@@ -51,12 +54,14 @@ vi.mock('../../src/services/auth/auth-otp.service.js', () => ({
     getInstance: () => ({
       createEmailOTP: mocks.createEmailOTP,
       consumeNumericOTP: mocks.consumeNumericOTP,
+      verifyEmailOTPWithToken: mocks.verifyEmailOTPWithToken,
     }),
   },
   OTPPurpose: {
     VERIFY_EMAIL: 'VERIFY_EMAIL',
     RESET_PASSWORD: 'RESET_PASSWORD',
     SIGN_IN: 'SIGN_IN',
+    SIGN_IN_LINK: 'SIGN_IN_LINK',
   },
   OTPType: {
     NUMERIC_CODE: 'NUMERIC_CODE',
@@ -351,5 +356,76 @@ describe('AuthService email OTP sign-in', () => {
         ([sql]) => typeof sql === 'string' && sql.includes('SET password = NULL')
       )
     ).toBe(true);
+  });
+
+  describe('sign-in links', () => {
+    const REDIRECT = 'https://app.example/home';
+    const CHALLENGE = 'c'.repeat(43);
+
+    beforeEach(() => {
+      mocks.validateHostedRedirectUrl.mockResolvedValue(true);
+      mocks.createEmailOTP.mockResolvedValue({ success: true, otp: 'link-token' });
+      mocks.verifyEmailOTPWithToken.mockResolvedValue({
+        success: true,
+        email: 'user@example.com',
+        redirectTo: REDIRECT,
+        codeChallenge: CHALLENGE,
+      });
+      mocks.client.query.mockResolvedValue({ rows: [USER_RECORD], rowCount: 1 });
+    });
+
+    it('emails a link that carries only the token', async () => {
+      await authService.sendMagicLink('user@example.com', REDIRECT, CHALLENGE);
+
+      expect(mocks.createEmailOTP).toHaveBeenCalledWith(
+        'user@example.com',
+        'SIGN_IN_LINK',
+        'HASH_TOKEN',
+        { redirectTo: REDIRECT, codeChallenge: CHALLENGE, expiresInMinutes: 15 }
+      );
+      const { link } = mocks.sendWithTemplate.mock.calls[0][3];
+      expect(link).toMatch(/\/auth\/magic-link\?token=link-token$/);
+    });
+
+    it('sends nothing for a redirect that is not allowed', async () => {
+      mocks.validateHostedRedirectUrl.mockResolvedValue(false);
+
+      await expect(
+        authService.sendMagicLink('user@example.com', 'https://evil.example', CHALLENGE)
+      ).rejects.toMatchObject({ statusCode: 400 });
+      expect(mocks.createEmailOTP).not.toHaveBeenCalled();
+    });
+
+    it('returns the redirect and challenge stored with the link', async () => {
+      await expect(authService.signInWithMagicLink('link-token')).resolves.toEqual({
+        userId: USER_RECORD.id,
+        redirectTo: REDIRECT,
+        codeChallenge: CHALLENGE,
+      });
+      expect(mocks.client.query).toHaveBeenCalledWith('COMMIT');
+    });
+
+    it('rolls back when the redirect was removed from the allowlist meanwhile', async () => {
+      mocks.validateHostedRedirectUrl.mockResolvedValue(false);
+
+      await expect(authService.signInWithMagicLink('link-token')).rejects.toMatchObject({
+        statusCode: 400,
+      });
+      expect(mocks.client.query).toHaveBeenCalledWith('ROLLBACK');
+    });
+  });
+
+  it.each([
+    ['passwordSignInEnabled', () => authService.login('user@example.com', 'secret')],
+    ['emailCodeSignInEnabled', () => authService.sendSignInOTP('user@example.com')],
+    ['emailCodeSignInEnabled', () => authService.signInWithOTP('user@example.com', '123456')],
+    ['magicLinkSignInEnabled', () => authService.signInWithMagicLink('token')],
+  ])('refuses a method when %s is off', async (toggle, attempt) => {
+    mocks.getAuthConfig.mockResolvedValue({ ...AUTH_CONFIG, [toggle]: false });
+
+    await expect(attempt()).rejects.toMatchObject({
+      statusCode: 403,
+      code: ERROR_CODES.AUTH_SIGN_IN_METHOD_DISABLED,
+    });
   });
 });

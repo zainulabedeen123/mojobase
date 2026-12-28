@@ -1,6 +1,6 @@
 import bcrypt from 'bcryptjs';
 import crypto from 'crypto';
-import { Pool } from 'pg';
+import { Pool, PoolClient } from 'pg';
 import { DatabaseManager } from '@/infra/database/database.manager.js';
 import { TokenManager } from '@/infra/security/token.manager.js';
 import logger from '@/utils/logger.js';
@@ -32,6 +32,7 @@ import {
 import { AppError } from '@/utils/errors.js';
 import { NEXT_ACTIONS } from '@/utils/next-actions.js';
 import { EmailService } from '@/services/email/email.service.js';
+import { hasAvailableEmailProvider } from '@/services/email/helpers.js';
 import { XOAuthProvider } from '@/providers/oauth/x.provider.js';
 import { AppleOAuthProvider } from '@/providers/oauth/apple.provider.js';
 import { getApiBaseUrl } from '@/utils/environment.js';
@@ -48,6 +49,8 @@ import {
   type UserSchema,
   type VerifyEmailResponse,
 } from '@insforge/shared-schemas';
+
+type EmailSignInOutcome = { blocked: true } | { userId: string };
 
 /**
  * Simplified JWT-based auth service
@@ -124,7 +127,10 @@ export class AuthService {
    * Build a backend-owned email link for browser-based auth flows.
    */
   private buildEmailLink(
-    pathname: '/api/auth/email/verify-link' | '/api/auth/email/reset-password-link',
+    pathname:
+      | '/api/auth/email/verify-link'
+      | '/api/auth/email/reset-password-link'
+      | '/auth/magic-link',
     token: string
   ): string {
     const url = new URL(pathname, getApiBaseUrl());
@@ -150,6 +156,9 @@ export class AuthService {
     const authConfigService = AuthConfigService.getInstance();
     const emailAuthConfig = await authConfigService.getAuthConfig();
     const isAdminCreation = options?.isAdminCreation ?? false;
+    if (!isAdminCreation) {
+      this.assertSignInMethodEnabled(emailAuthConfig.passwordSignInEnabled, 'Password');
+    }
     const requiresEmailVerification = emailAuthConfig.requireEmailVerification;
     const usesVerifyEmailLink =
       emailAuthConfig.requireEmailVerification && emailAuthConfig.verifyEmailMethod === 'link';
@@ -281,6 +290,9 @@ export class AuthService {
    * User login
    */
   async login(email: string, password: string): Promise<CreateSessionResponse> {
+    const emailAuthConfig = await AuthConfigService.getInstance().getAuthConfig();
+    this.assertSignInMethodEnabled(emailAuthConfig.passwordSignInEnabled, 'Password');
+
     const dbUser = await this.getUserByEmail(email);
 
     if (!dbUser || !dbUser.password) {
@@ -291,10 +303,6 @@ export class AuthService {
     if (!validPassword) {
       throw new AppError('Invalid credentials', 401, ERROR_CODES.AUTH_UNAUTHORIZED);
     }
-
-    // Check if email verification is required
-    const authConfigService = AuthConfigService.getInstance();
-    const emailAuthConfig = await authConfigService.getAuthConfig();
 
     if (emailAuthConfig.requireEmailVerification && !dbUser.email_verified) {
       throw new AppError(
@@ -328,6 +336,9 @@ export class AuthService {
    * enumeration; signup policy is enforced only after the OTP is verified.
    */
   async sendSignInOTP(email: string): Promise<void> {
+    const { emailCodeSignInEnabled } = await AuthConfigService.getInstance().getAuthConfig();
+    this.assertSignInMethodEnabled(emailCodeSignInEnabled, 'Email code');
+
     const { otp } = await AuthOTPService.getInstance().createEmailOTP(
       email,
       OTPPurpose.SIGN_IN,
@@ -352,7 +363,9 @@ export class AuthService {
     verificationCode: string,
     name?: string
   ): Promise<CreateSessionResponse> {
-    const { disableSignup } = await AuthConfigService.getInstance().getAuthConfig();
+    const { disableSignup, emailCodeSignInEnabled } =
+      await AuthConfigService.getInstance().getAuthConfig();
+    this.assertSignInMethodEnabled(emailCodeSignInEnabled, 'Email code');
 
     // AuthOTPService owns the transaction: the code is consumed atomically with
     // the user creation/lookup below, and the persisted attempt counter is
@@ -361,11 +374,156 @@ export class AuthService {
       email,
       OTPPurpose.SIGN_IN,
       verificationCode,
-      async (client): Promise<{ blocked: true } | { userId: string }> => {
-        // auth.users.email is case-sensitive UNIQUE and OAuth stores emails
-        // provider-cased, so case-variant duplicates of one mailbox can exist.
-        // Pick deterministically (oldest) instead of an arbitrary matching row.
-        let existingUser = await client.query(
+      (client) => this.findOrCreateVerifiedEmailUser(client, email, 'otp', { disableSignup, name })
+    );
+
+    return this.createEmailSession(outcome);
+  }
+
+  /**
+   * Email a link that signs the recipient in with one click.
+   *
+   * Like {@link sendSignInOTP} it neither requires nor creates a user record, so the
+   * response is the same for known and unknown emails. `codeChallenge` ties the link to
+   * the browser that asked for it: following it only yields a PKCE exchange code.
+   */
+  async sendMagicLink(email: string, redirectTo: string, codeChallenge: string): Promise<void> {
+    const authConfigService = AuthConfigService.getInstance();
+    const { magicLinkSignInEnabled } = await authConfigService.getAuthConfig();
+    this.assertSignInMethodEnabled(magicLinkSignInEnabled, 'Email link');
+    await this.assertHostedRedirectUrl(redirectTo);
+
+    const { otp: token } = await AuthOTPService.getInstance().createEmailOTP(
+      email,
+      OTPPurpose.SIGN_IN_LINK,
+      OTPType.HASH_TOKEN,
+      { redirectTo, codeChallenge, expiresInMinutes: 15 }
+    );
+
+    await EmailService.getInstance().sendWithTemplate(email, 'User', 'sign-in-link', {
+      link: this.buildEmailLink('/auth/magic-link', token),
+    });
+  }
+
+  /**
+   * Consume a sign-in link. Returns the signed-in user along with where to send the
+   * browser and the PKCE challenge its exchange code must be bound to.
+   */
+  async signInWithMagicLink(
+    token: string
+  ): Promise<{ userId: string; redirectTo: string; codeChallenge: string }> {
+    const { disableSignup, magicLinkSignInEnabled } =
+      await AuthConfigService.getInstance().getAuthConfig();
+    this.assertSignInMethodEnabled(magicLinkSignInEnabled, 'Email link');
+
+    const client = await this.getPool().connect();
+    let outcome: EmailSignInOutcome;
+    let redirectTo: string;
+    let codeChallenge: string;
+    try {
+      await client.query('BEGIN');
+
+      const verified = await AuthOTPService.getInstance().verifyEmailOTPWithToken(
+        OTPPurpose.SIGN_IN_LINK,
+        token,
+        client
+      );
+      if (!verified.redirectTo || !verified.codeChallenge) {
+        throw new AppError('Invalid or expired sign-in link', 400, ERROR_CODES.INVALID_INPUT);
+      }
+      redirectTo = verified.redirectTo;
+      codeChallenge = verified.codeChallenge;
+      // The allowlist may have been tightened since the link was sent.
+      await this.assertHostedRedirectUrl(redirectTo);
+
+      outcome = await this.findOrCreateVerifiedEmailUser(client, verified.email, 'link', {
+        disableSignup,
+      });
+
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally {
+      client.release();
+    }
+
+    const session = await this.createEmailSession(outcome);
+    return { userId: session.user.id, redirectTo, codeChallenge };
+  }
+
+  /**
+   * Reject redirect targets the hosted pages and magic links must not deliver sign-ins to.
+   */
+  async assertHostedRedirectUrl(redirectTo: string): Promise<void> {
+    if (!(await AuthConfigService.getInstance().validateHostedRedirectUrl(redirectTo))) {
+      throw new AppError(
+        `${redirectTo} is not in the allowed redirect URLs`,
+        400,
+        ERROR_CODES.INVALID_INPUT,
+        'Please add this URL to the allowed redirect URLs in the authentication configuration.'
+      );
+    }
+  }
+
+  private assertSignInMethodEnabled(enabled: boolean, label: string): void {
+    if (enabled === false) {
+      throw new AppError(
+        `${label} sign-in is disabled for this project.`,
+        403,
+        ERROR_CODES.AUTH_SIGN_IN_METHOD_DISABLED
+      );
+    }
+  }
+
+  /**
+   * Find or create the user behind a mailbox whose ownership was just proven, on the
+   * caller's transaction (the one that consumed the code or link).
+   */
+  private async findOrCreateVerifiedEmailUser(
+    client: PoolClient,
+    email: string,
+    method: 'otp' | 'link',
+    { disableSignup, name }: { disableSignup: boolean; name?: string }
+  ): Promise<EmailSignInOutcome> {
+    // auth.users.email is case-sensitive UNIQUE and OAuth stores emails
+    // provider-cased, so case-variant duplicates of one mailbox can exist.
+    // Pick deterministically (oldest) instead of an arbitrary matching row.
+    let existingUser = await client.query(
+      `SELECT id, email_verified
+       FROM auth.users
+       WHERE lower(email) = $1
+       ORDER BY created_at ASC
+       LIMIT 1
+       FOR UPDATE`,
+      [email]
+    );
+
+    let userId: string | undefined;
+    if (!existingUser.rows.length) {
+      // The code or link is already consumed. Signal a blocked signup so the caller
+      // rejects after the transaction commits — keeping the send path
+      // uniform and avoiding an account-enumeration timing leak.
+      if (disableSignup) {
+        return { blocked: true };
+      }
+
+      const proposedUserId = crypto.randomUUID();
+      const profile = JSON.stringify(name ? { name } : {});
+      const createdUser = await client.query(
+        `INSERT INTO auth.users (
+           id, email, password, profile, email_verified, created_at, updated_at
+         )
+         VALUES ($1, $2, NULL, $3::jsonb, true, NOW(), NOW())
+         ON CONFLICT (email) DO NOTHING
+         RETURNING id`,
+        [proposedUserId, email, profile]
+      );
+
+      if (createdUser.rows.length) {
+        userId = createdUser.rows[0].id;
+      } else {
+        existingUser = await client.query(
           `SELECT id, email_verified
            FROM auth.users
            WHERE lower(email) = $1
@@ -374,80 +532,46 @@ export class AuthService {
            FOR UPDATE`,
           [email]
         );
-
-        let userId: string | undefined;
-        if (!existingUser.rows.length) {
-          // The code is already consumed. Signal a blocked signup so the caller
-          // rejects after the transaction commits — keeping the send path
-          // uniform and avoiding an account-enumeration timing leak.
-          if (disableSignup) {
-            return { blocked: true };
-          }
-
-          const proposedUserId = crypto.randomUUID();
-          const profile = JSON.stringify(name ? { name } : {});
-          const createdUser = await client.query(
-            `INSERT INTO auth.users (
-               id, email, password, profile, email_verified, created_at, updated_at
-             )
-             VALUES ($1, $2, NULL, $3::jsonb, true, NOW(), NOW())
-             ON CONFLICT (email) DO NOTHING
-             RETURNING id`,
-            [proposedUserId, email, profile]
-          );
-
-          if (createdUser.rows.length) {
-            userId = createdUser.rows[0].id;
-          } else {
-            existingUser = await client.query(
-              `SELECT id, email_verified
-               FROM auth.users
-               WHERE lower(email) = $1
-               ORDER BY created_at ASC
-               LIMIT 1
-               FOR UPDATE`,
-              [email]
-            );
-          }
-        }
-
-        if (!userId && existingUser.rows.length) {
-          const dbUser = existingUser.rows[0];
-          userId = dbUser.id;
-
-          // A verified OTP proves email ownership: clear any password on a
-          // pre-existing unverified account and mark it verified.
-          if (!dbUser.email_verified) {
-            await client.query(
-              `UPDATE auth.users
-               SET password = NULL, email_verified = true, updated_at = NOW()
-               WHERE id = $1`,
-              [userId]
-            );
-          }
-        }
-
-        if (!userId) {
-          throw new Error('User not found after concurrent OTP sign-in');
-        }
-
-        await client.query(
-          `INSERT INTO auth.user_providers (
-             user_id, provider, provider_account_id, provider_data, created_at, updated_at
-           )
-           VALUES ($1, 'email', $2, '{"method":"otp"}'::jsonb, NOW(), NOW())
-           ON CONFLICT (provider, provider_account_id)
-           DO UPDATE SET
-             provider_data = EXCLUDED.provider_data,
-             updated_at = NOW()
-           WHERE auth.user_providers.user_id = EXCLUDED.user_id`,
-          [userId, email]
-        );
-
-        return { userId };
       }
+    }
+
+    if (!userId && existingUser.rows.length) {
+      const dbUser = existingUser.rows[0];
+      userId = dbUser.id;
+
+      // A verified code or link proves email ownership: clear any password on a
+      // pre-existing unverified account and mark it verified.
+      if (!dbUser.email_verified) {
+        await client.query(
+          `UPDATE auth.users
+           SET password = NULL, email_verified = true, updated_at = NOW()
+           WHERE id = $1`,
+          [userId]
+        );
+      }
+    }
+
+    if (!userId) {
+      throw new Error('User not found after concurrent email sign-in');
+    }
+
+    await client.query(
+      `INSERT INTO auth.user_providers (
+         user_id, provider, provider_account_id, provider_data, created_at, updated_at
+       )
+       VALUES ($1, 'email', $2, jsonb_build_object('method', $3::text), NOW(), NOW())
+       ON CONFLICT (provider, provider_account_id)
+       DO UPDATE SET
+         provider_data = EXCLUDED.provider_data,
+         updated_at = NOW()
+       WHERE auth.user_providers.user_id = EXCLUDED.user_id`,
+      [userId, email, method]
     );
 
+    return { userId };
+  }
+
+  private async createEmailSession(outcome: EmailSignInOutcome): Promise<CreateSessionResponse> {
     if ('blocked' in outcome) {
       throw new AppError(
         'User signups are disabled for this project.',
@@ -1077,15 +1201,18 @@ export class AuthService {
     const authConfigService = AuthConfigService.getInstance();
     const oAuthConfigService = OAuthConfigService.getInstance();
     const customOAuthConfigService = CustomOAuthConfigService.getInstance();
-    const [oAuthProviders, customOAuthConfigs, authConfig] = await Promise.all([
-      oAuthConfigService.getConfiguredProviders(),
-      customOAuthConfigService.listConfigs(),
-      authConfigService.getPublicAuthConfig(),
-    ]);
+    const [oAuthProviders, customOAuthConfigs, authConfig, emailDeliveryAvailable] =
+      await Promise.all([
+        oAuthConfigService.getConfiguredProviders(),
+        customOAuthConfigService.listConfigs(),
+        authConfigService.getPublicAuthConfig(),
+        hasAvailableEmailProvider(this.getPool()),
+      ]);
     return {
       oAuthProviders,
       customOAuthProviders: customOAuthConfigs.map((config) => config.key),
       ...authConfig,
+      emailDeliveryAvailable,
     };
   }
 
@@ -1131,6 +1258,12 @@ export class AuthService {
       resetPasswordMethod: authConfig.resetPasswordMethod,
       allowedRedirectUrls: authConfig.allowedRedirectUrls ?? [],
       disableSignup: authConfig.disableSignup,
+      passwordSignInEnabled: authConfig.passwordSignInEnabled,
+      emailCodeSignInEnabled: authConfig.emailCodeSignInEnabled,
+      magicLinkSignInEnabled: authConfig.magicLinkSignInEnabled,
+      appName: authConfig.appName,
+      appLogoUrl: authConfig.appLogoUrl,
+      brandColor: authConfig.brandColor,
     };
   }
 

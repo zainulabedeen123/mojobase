@@ -143,6 +143,23 @@ export const authConfigSchema = z.object({
   // When true, public sign-up endpoints (POST /api/auth/users and first-time OAuth)
   // are rejected. Admin-authenticated user creation is unaffected.
   disableSignup: z.boolean(),
+  // Email sign-in methods. A disabled method is rejected by the API and hidden on
+  // the hosted sign-in pages. Social providers are switched on by configuring them.
+  passwordSignInEnabled: z.boolean(),
+  emailCodeSignInEnabled: z.boolean(),
+  magicLinkSignInEnabled: z.boolean(),
+  // Branding of the hosted sign-in pages (/auth/sign-in, /auth/sign-up).
+  appName: z.string().trim().min(1).max(60).nullable(),
+  appLogoUrl: z
+    .string()
+    .url()
+    .max(2048)
+    .regex(/^https:\/\//i, 'Logo URL must start with https://')
+    .nullable(),
+  brandColor: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/, 'Brand color must be a hex color like #7c3aed')
+    .nullable(),
   createdAt: z.string(), // PostgreSQL timestamp
   updatedAt: z.string(), // PostgreSQL timestamp
 });

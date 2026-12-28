@@ -60,25 +60,50 @@ export async function generateCodeChallenge(verifier: string): Promise<string> {
   return base64UrlEncode(new Uint8Array(hash));
 }
 
-/**
- * Store PKCE code verifier in sessionStorage
- */
-export function storePkceVerifier(verifier: string): void {
-  if (typeof sessionStorage !== 'undefined') {
-    sessionStorage.setItem(PKCE_VERIFIER_KEY, verifier);
+function getLocalStorage(): Storage | null {
+  // Merely reading the property throws when the browser blocks storage.
+  try {
+    return typeof localStorage === 'undefined' ? null : localStorage;
+  } catch {
+    return null;
   }
 }
 
 /**
- * Retrieve and clear PKCE code verifier from sessionStorage
+ * Store PKCE code verifier in sessionStorage.
+ *
+ * `acrossTabs` also keeps it in localStorage, for flows that may finish in another tab
+ * of the same browser: links in emails usually open a new one.
+ */
+export function storePkceVerifier(verifier: string, options?: { acrossTabs?: boolean }): void {
+  if (typeof sessionStorage !== 'undefined') {
+    sessionStorage.setItem(PKCE_VERIFIER_KEY, verifier);
+  }
+  if (options?.acrossTabs) {
+    getLocalStorage()?.setItem(PKCE_VERIFIER_KEY, verifier);
+  }
+}
+
+/**
+ * Retrieve and clear the PKCE code verifier: this tab's own, else the one another tab
+ * left for it.
  */
 export function retrievePkceVerifier(): string | null {
-  if (typeof sessionStorage === 'undefined') {
-    return null;
+  const shared = getLocalStorage();
+  const sharedVerifier = shared?.getItem(PKCE_VERIFIER_KEY) ?? null;
+
+  let verifier: string | null = null;
+  if (typeof sessionStorage !== 'undefined') {
+    verifier = sessionStorage.getItem(PKCE_VERIFIER_KEY);
+    if (verifier) {
+      sessionStorage.removeItem(PKCE_VERIFIER_KEY);
+    }
   }
-  const verifier = sessionStorage.getItem(PKCE_VERIFIER_KEY);
-  if (verifier) {
-    sessionStorage.removeItem(PKCE_VERIFIER_KEY);
+  verifier ??= sharedVerifier;
+
+  // A different shared verifier belongs to a link that is still waiting to be opened.
+  if (verifier && verifier === sharedVerifier) {
+    shared?.removeItem(PKCE_VERIFIER_KEY);
   }
   return verifier;
 }

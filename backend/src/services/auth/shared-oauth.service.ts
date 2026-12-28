@@ -4,6 +4,7 @@ import { ERROR_CODES } from '@insforge/shared-schemas';
 import { AppError } from '@/utils/errors.js';
 import { appConfig } from '@/infra/config/app.config.js';
 import { TokenManager } from '@/infra/security/token.manager.js';
+import { getSharedOAuthProviders } from '@/utils/environment.js';
 import logger from '@/utils/logger.js';
 
 const IDENTITY_TOKEN_TYPE = 'shared_oauth_identity';
@@ -36,7 +37,11 @@ function validateJwtSecret(): string {
  */
 export function buildSharedOAuthInitQuery(redirectUri: string, state: string): string {
   // signCloudToken rejects an unset PROJECT_ID, so projectId is only safe to read after it
-  const sign = TokenManager.getInstance().signCloudToken('Shared OAuth');
+  const sign = TokenManager.getInstance().signCloudToken(
+    'Shared OAuth',
+    ERROR_CODES.INTERNAL_ERROR,
+    getSharedOAuthProviders().length > 0
+  );
 
   return new URLSearchParams({
     redirect_uri: redirectUri,

@@ -48,6 +48,26 @@ graph TB
 
 ## Features
 
+### Hosted sign-in page
+
+Every project comes with a ready-made sign-in page at `/auth/sign-in` on its own URL, so you can add authentication without building any forms. It handles sign-in, sign-up, email verification, and password reset, and offers every method switched on under **Auth Methods** in the dashboard: Google, email and password, one-time code, and magic link.
+
+Send users there from your app:
+
+```javascript
+await insforge.auth.redirectToSignIn({
+  redirectTo: 'https://myapp.com/dashboard',
+});
+```
+
+They come back to `redirectTo`, where the SDK completes the sign-in when it initializes:
+
+```javascript
+const { data } = await insforge.auth.getCurrentUser();
+```
+
+`redirectTo` must be one of the project's allowed redirect URLs (**Auth Settings** in the dashboard). `localhost` always works, so you can start building right away. Set the app name, logo, and button color shown on the page under **Auth Methods**, and open the page directly to try a sign-in.
+
 ### Email and password
 
 The default. New users sign up with an email and password, get a confirmation email, and receive a session JWT on login. Password reset, email verification, and brute-force throttling are built in.
@@ -59,6 +79,15 @@ The default. New users sign up with an email and password, get a confirmation em
 ### Magic link and OTP
 
 Send a one-time link or six-digit code to the user's email. Passwordless sign-in, account recovery, and step-up auth all use the same primitive.
+
+```javascript
+// Six-digit code
+await insforge.auth.signInWithOtp({ email });
+await insforge.auth.verifyOtp({ email, otp: '123456' });
+
+// Link, valid once for 15 minutes in the browser that requested it
+await insforge.auth.signInWithMagicLink({ email, redirectTo: 'https://myapp.com/dashboard' });
+```
 
 ### OAuth providers
 

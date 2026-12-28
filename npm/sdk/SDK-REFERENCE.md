@@ -188,6 +188,47 @@ const { data } = await mojobase.auth.getCurrentUser();
 
 ## Auth Methods
 
+### `redirectToSignIn()` / `redirectToSignUp()`
+
+```javascript
+await mojobase.auth.redirectToSignIn({
+  redirectTo: 'http://localhost:3000/dashboard', // optional, defaults to the current page
+  skipBrowserRedirect: true, // optional, returns the URL instead of navigating
+});
+// Response: { data: { url, codeVerifier }, error }
+```
+
+Sends the user to the project's hosted sign-in (or sign-up) page, which offers every
+method switched on in the dashboard. They return to `redirectTo` with an `insforge_code`,
+which the SDK exchanges on initialization, exactly like OAuth. `redirectTo` must be one of
+the project's allowed redirect URLs; `localhost` and `127.0.0.1` always work.
+
+On a server (SSR auth actions), both return the `url` to redirect to. Keep `codeVerifier`,
+for example in an httpOnly cookie, and pass it to `exchangeOAuthCode(code, codeVerifier)`
+in the route that handles `redirectTo`.
+
+### `signInWithOtp()` / `verifyOtp()`
+
+```javascript
+await mojobase.auth.signInWithOtp({ email: 'user@example.com' }); // emails a 6-digit code
+await mojobase.auth.verifyOtp({ email: 'user@example.com', otp: '123456' });
+// Response: { data: { user, accessToken }, error }. Creates the user on first sign-in.
+```
+
+### `signInWithMagicLink()`
+
+```javascript
+await mojobase.auth.signInWithMagicLink({
+  email: 'user@example.com',
+  redirectTo: 'http://localhost:3000/dashboard', // optional, defaults to the current page
+});
+// Response: { data: { success, message, codeVerifier }, error }
+```
+
+Emails a link that works once, for 15 minutes, in the browser that asked for it. It returns
+to `redirectTo`, where the SDK completes the sign-in. `redirectTo` follows the same rules as
+`redirectToSignIn()`.
+
 ### `signUp()`
 
 ```javascript

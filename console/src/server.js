@@ -31,6 +31,7 @@ import {
 import { jwks, signProjectAuthorization } from './signing.js';
 import { agentPrompt } from './agent-prompt.js';
 import { handleMcp } from './mcp.js';
+import { startGoogleSignIn, finishGoogleSignIn, GoogleSignInError } from './google-signin.js';
 import * as offsite from './offsite/index.js';
 import {
   provision,
@@ -536,6 +537,22 @@ app.get('/api/backups/gdrive/callback', async (req, res) => {
   }
 });
 
+// ------------------------------------------------------------------ project users' Google sign-in
+// Google redirects here after consent, for any project using the platform's OAuth client.
+app.get(
+  '/api/auth/google/callback',
+  rateLimit({ windowMs: 60_000, max: 60 }),
+  async (req, res, next) => {
+    try {
+      res.set({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+      res.redirect(302, await finishGoogleSignIn(req.query));
+    } catch (e) {
+      if (!(e instanceof GoogleSignInError)) return next(e);
+      res.status(e.status).type('text/plain').send(e.message);
+    }
+  }
+);
+
 app.use('/api', (_req, res) => res.status(404).json({ error: 'Not found' }));
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Express needs 4 args to treat this as the error handler
 app.use((err, _req, res, _next) => {
@@ -613,6 +630,15 @@ internal.get('/tls-ask', (req, res) => {
 });
 // Public keys for the project-authorization codes (projects use this as their CLOUD_API_HOST JWKS).
 internal.get('/.well-known/jwks.json', (_req, res) => res.json(jwks));
+// Start of a project's Google sign-in; the project backend forwards the browser to auth_url.
+internal.get('/auth/v1/shared/google', (req, res) => {
+  try {
+    res.json({ auth_url: startGoogleSignIn(req.query) });
+  } catch (e) {
+    if (!(e instanceof GoogleSignInError)) throw e;
+    res.status(e.status).json({ error: e.message });
+  }
+});
 internal.get('/healthz', (_req, res) => res.json({ ok: true, dbCert: dbCertReady() }));
 internal.listen(config.internalPort);
 

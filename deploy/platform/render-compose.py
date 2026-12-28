@@ -41,8 +41,8 @@ services:
   console:
     image: {image('mojobase-console')}
     restart: unless-stopped
-    # Secrets (CONSOLE_SECRET, RESEND_API_KEY, GOOGLE_DRIVE_CLIENT_ID/SECRET) live on the
-    # server only, so deploys never carry them.
+    # Secrets (CONSOLE_SECRET, RESEND_API_KEY, GOOGLE_AUTH_CLIENT_ID/SECRET,
+    # GOOGLE_DRIVE_CLIENT_ID/SECRET) live on the server only, so deploys never carry them.
     env_file: /opt/mojobase/platform.env
     environment:
       EMAIL_FROM: Mojobase <no-reply@mojobase.dev>

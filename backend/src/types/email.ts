@@ -7,6 +7,7 @@ export const EMAIL_TEMPLATE_TYPES = [
   'request-otp',
   'reset-password-code',
   'reset-password-link',
+  'sign-in-link',
 ] as const;
 
 export type EmailTemplate = (typeof EMAIL_TEMPLATE_TYPES)[number];

@@ -613,3 +613,69 @@ describe('Auth', () => {
     });
   });
 });
+
+describe('hosted sign-in and magic links', () => {
+  function createAuth(isServerMode: boolean, fetchMock = vi.fn()) {
+    const http = new HttpClient(
+      { baseUrl: 'https://project.example', fetch: fetchMock as any, retryCount: 0, timeout: 0 },
+      new TokenManager()
+    );
+    return new Auth(http, new TokenManager(), { isServerMode, detectOAuthCallback: false });
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it.each([
+    ['redirectToSignIn', '/auth/sign-in'],
+    ['redirectToSignUp', '/auth/sign-up'],
+  ] as const)('%s() returns the hosted URL and verifier on a server', async (method, path) => {
+    const { data, error } = await createAuth(true)[method]({ redirectTo: 'https://app.example/x' });
+
+    expect(error).toBeNull();
+    const url = new URL(data.url!);
+    expect(url.origin + url.pathname).toBe('https://project.example' + path);
+    expect(url.searchParams.get('redirect_uri')).toBe('https://app.example/x');
+    expect(url.searchParams.get('code_challenge')).toBe('b'.repeat(43));
+    expect(data.codeVerifier).toBe('a'.repeat(43));
+  });
+
+  it('navigates in the browser, returning to the current page by default', async () => {
+    const location = { href: 'https://app.example/page' };
+    vi.stubGlobal('window', { location });
+
+    const { error } = await createAuth(false).redirectToSignIn();
+
+    expect(error).toBeNull();
+    const url = new URL(location.href);
+    expect(url.pathname).toBe('/auth/sign-in');
+    expect(url.searchParams.get('redirect_uri')).toBe('https://app.example/page');
+  });
+
+  it('requires redirectTo on a server', async () => {
+    const { error } = await createAuth(true).redirectToSignIn();
+
+    expect(error?.statusCode).toBe(400);
+  });
+
+  it('requests a magic link bound to the PKCE challenge', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(createJsonResponse(202, { success: true, message: 'sent' }));
+
+    const { data, error } = await createAuth(true, fetchMock).signInWithMagicLink({
+      email: 'user@example.com',
+      redirectTo: 'https://app.example/x',
+    });
+
+    expect(error).toBeNull();
+    expect(data).toEqual({ success: true, message: 'sent', codeVerifier: 'a'.repeat(43) });
+    expect(fetchMock.mock.calls[0][0]).toContain('/api/auth/email/send-magic-link');
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({
+      email: 'user@example.com',
+      redirectTo: 'https://app.example/x',
+      codeChallenge: 'b'.repeat(43),
+    });
+  });
+});

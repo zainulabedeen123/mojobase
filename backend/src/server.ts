@@ -6,6 +6,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import fs from 'fs';
 import authRouter from '@/api/routes/auth/index.routes.js';
+import hostedAuthPagesRouter from '@/api/routes/hosted-auth/index.routes.js';
 import databaseRouter from '@/api/routes/database/index.routes.js';
 import { storageRouter } from '@/api/routes/storage/index.routes.js';
 import { metadataRouter } from '@/api/routes/metadata/index.routes.js';
@@ -252,6 +253,9 @@ export async function createApp() {
 
   // Mount all API routes under /api prefix
   app.use('/api', apiRouter);
+
+  // Hosted sign-in pages (/auth/sign-in, /auth/sign-up, ...)
+  app.use('/auth', hostedAuthPagesRouter);
 
   // Proxy function execution to Deno Deploy or local runtime
   // this logic is used for backward compatibility, we will let the sdk directly call the edge function

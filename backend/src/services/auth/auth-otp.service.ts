@@ -14,6 +14,8 @@ export enum OTPPurpose {
   VERIFY_EMAIL = 'VERIFY_EMAIL',
   RESET_PASSWORD = 'RESET_PASSWORD',
   SIGN_IN = 'SIGN_IN',
+  // Separate from SIGN_IN so a code and a link for the same email stay valid side by side.
+  SIGN_IN_LINK = 'SIGN_IN_LINK',
 }
 
 /**
@@ -41,6 +43,7 @@ export interface VerifyOTPResult {
   email: string;
   purpose: OTPPurpose;
   redirectTo?: string | null;
+  codeChallenge?: string | null;
 }
 
 export type VerifyOTPAttemptResult =
@@ -118,6 +121,8 @@ export class AuthOTPService {
     options?: {
       redirectTo?: string | null;
       expiresInMinutes?: number;
+      // PKCE challenge of the browser that requested a sign-in link.
+      codeChallenge?: string | null;
     }
   ): Promise<CreateOTPResult> {
     try {
@@ -136,7 +141,8 @@ export class AuthOTPService {
       } else {
         // Generate cryptographically secure token for hash-based lookup
         otp = generateSecureToken(this.HASH_TOKEN_BYTES);
-        expiresAt = new Date(Date.now() + this.HASH_TOKEN_EXPIRY_HOURS * 60 * 60 * 1000);
+        const expiresInMinutes = options?.expiresInMinutes ?? this.HASH_TOKEN_EXPIRY_HOURS * 60;
+        expiresAt = new Date(Date.now() + expiresInMinutes * 60 * 1000);
         // Use SHA-256 for high-entropy tokens (enables direct lookup)
         otpHash = crypto.createHash('sha256').update(otp).digest('hex');
       }
@@ -145,19 +151,29 @@ export class AuthOTPService {
       // This ensures only one active token per email/purpose (replaces any existing token)
       await this.getPool().query(
         `INSERT INTO auth.email_otps (
-           email, purpose, otp_hash, otp_type, expires_at, consumed_at, redirect_to, attempts_count
+           email, purpose, otp_hash, otp_type, expires_at, consumed_at, redirect_to,
+           code_challenge, attempts_count
          )
-         VALUES ($1, $2, $3, $4, $5, NULL, $6, 0)
+         VALUES ($1, $2, $3, $4, $5, NULL, $6, $7, 0)
          ON CONFLICT (email, purpose)
          DO UPDATE SET
            otp_hash = EXCLUDED.otp_hash,
            otp_type = EXCLUDED.otp_type,
            expires_at = EXCLUDED.expires_at,
            redirect_to = EXCLUDED.redirect_to,
+           code_challenge = EXCLUDED.code_challenge,
            consumed_at = NULL,
            attempts_count = 0,
            updated_at = NOW()`,
-        [email, purpose, otpHash, otpType, expiresAt, options?.redirectTo ?? null]
+        [
+          email,
+          purpose,
+          otpHash,
+          otpType,
+          expiresAt,
+          options?.redirectTo ?? null,
+          options?.codeChallenge ?? null,
+        ]
       );
 
       logger.info('Email verification token created successfully', {
@@ -347,7 +363,7 @@ export class AuthOTPService {
 
       // Direct lookup by hash - O(1) with index on otp_hash
       const result = await client.query(
-        `SELECT id, email, purpose, otp_hash, expires_at, consumed_at, redirect_to
+        `SELECT id, email, purpose, otp_hash, expires_at, consumed_at, redirect_to, code_challenge
          FROM auth.email_otps
          WHERE purpose = $1
            AND otp_type = 'HASH_TOKEN'
@@ -388,6 +404,7 @@ export class AuthOTPService {
         email: otpRecord.email,
         purpose: otpRecord.purpose,
         redirectTo: otpRecord.redirect_to,
+        codeChallenge: otpRecord.code_challenge,
       };
     } catch (error) {
       if (shouldManageTransaction) {

@@ -1,9 +1,11 @@
 import { useState, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { MoreHorizontal, Plus, Trash2, Pencil, Mail, ChevronDown, KeyRound } from 'lucide-react';
+import { MoreHorizontal, Plus, Trash2, Pencil, ChevronDown, KeyRound } from 'lucide-react';
 import {
   OAuthConfigDialog,
   CustomOAuthConfigDialog,
+  EmailSignInMethods,
+  HostedSignInCard,
   type OAuthDialogMode,
 } from '#features/auth/components';
 import { useOAuthConfig } from '#features/auth/hooks/useOAuthConfig';
@@ -218,14 +220,12 @@ export default function AuthMethodsPage() {
 
       <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 sm:px-10">
         <div className="mx-auto flex w-full max-w-[1024px] flex-col gap-1">
-          <div className="flex items-center gap-3 rounded border border-[var(--alpha-8)] bg-card py-4 pl-6 pr-4">
-            <div className="flex min-w-0 flex-1 items-center gap-3">
-              <Mail className="h-5 w-5 text-foreground" />
-              <span className="truncate text-sm font-medium leading-6 text-foreground">
-                {t('auth.emailPassword', { defaultValue: 'Email Password' })}
-              </span>
-            </div>
-          </div>
+          <HostedSignInCard />
+
+          <h2 className="mt-7 pb-2 text-base font-medium leading-6 text-foreground">
+            {t('auth.signInMethods', { defaultValue: 'Sign-in methods' })}
+          </h2>
+          <EmailSignInMethods />
 
           {configuredProviders.map(({ provider, config }) => (
             <div

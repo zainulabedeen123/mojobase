@@ -94,6 +94,18 @@ CREATE POLICY "own rows: delete" ON public.todos FOR DELETE TO authenticated USI
 
 ## 4. Authentication
 
+Use the project's hosted sign-in page unless the user asks for custom forms. It offers every method
+switched on in the dashboard (Google, password, emailed code, emailed link), sign-up included:
+
+\`\`\`ts
+await mojobase.auth.redirectToSignIn({ redirectTo: \`\${origin}/dashboard\` }); // from a "Sign in" button
+// On /dashboard the SDK completes the sign-in by itself; then:
+const { data: { user } } = await mojobase.auth.getCurrentUser();
+\`\`\`
+
+\`localhost\` works right away. Before deploying, the app's URL must be added to the allowed redirect
+URLs (dashboard: Authentication > Auth Settings). With custom forms instead:
+
 \`\`\`ts
 const { data, error } = await mojobase.auth.signUp({ email, password, name, redirectTo: \`\${origin}/sign-in\` });
 if (data?.requireEmailVerification) {
@@ -105,7 +117,8 @@ const { data: { user } } = await mojobase.auth.getCurrentUser(); // call on app 
 await mojobase.auth.signOut();
 \`\`\`
 
-Also available: \`signInWithOAuth\` (Google, GitHub… once enabled in the dashboard),
+Also available: \`signInWithOtp\` / \`verifyOtp\` (emailed code), \`signInWithMagicLink\` (emailed link),
+\`signInWithOAuth\` (Google, GitHub… once enabled in the dashboard),
 \`sendResetPasswordEmail\`, \`getProfile\` / \`setProfile\`.
 
 ## 5. Database queries (row-level security applies to the signed-in user)

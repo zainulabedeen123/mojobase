@@ -148,6 +148,65 @@ if (data) {
 
 ---
 
+## redirectToSignIn()
+
+Send the user to your project's [hosted sign-in page](/core-concepts/authentication/overview), which offers every method switched on in the dashboard. `redirectToSignUp()` takes the same options and starts on the sign-up page.
+
+### Parameters
+
+- `redirectTo` (string, optional) - Where to return after signing in. Must be one of the allowed redirect URLs, or `localhost`. Defaults to the current page
+- `skipBrowserRedirect` (boolean, optional) - Return the URL instead of navigating to it
+
+### Example
+
+```javascript
+await insforge.auth.redirectToSignIn({
+  redirectTo: 'http://localhost:3000/dashboard',
+});
+
+// On /dashboard, the SDK completes the sign-in when it initializes
+const { data } = await insforge.auth.getCurrentUser();
+```
+
+---
+
+## signInWithOtp()
+
+Email a 6-digit sign-in code, then sign in with `verifyOtp()`. New users are created on their first sign-in.
+
+### Example
+
+```javascript
+await insforge.auth.signInWithOtp({ email: 'user@example.com' });
+
+const { data, error } = await insforge.auth.verifyOtp({
+  email: 'user@example.com',
+  otp: '123456',
+});
+```
+
+---
+
+## signInWithMagicLink()
+
+Email a link that signs the user in and returns them to `redirectTo`. The link works once, for 15 minutes, in the browser that requested it.
+
+### Parameters
+
+- `email` (string, required) - User's email address
+- `redirectTo` (string, optional) - Same rules as `redirectToSignIn()`
+
+### Example
+
+```javascript
+const { error } = await insforge.auth.signInWithMagicLink({
+  email: 'user@example.com',
+  redirectTo: 'http://localhost:3000/dashboard',
+});
+```
+
+---
+
 ## signInWithOAuth()
 
 Start OAuth authentication flow with configured providers (built-in providers like Google/GitHub, plus any custom provider key configured from the dashboard).

@@ -16,16 +16,11 @@ import {
   Input,
   Switch,
 } from '@insforge/ui';
-import WarningIcon from '#assets/icons/warning.svg';
-import {
-  oAuthConfigSchema,
-  OAuthConfigSchema,
-  OAuthProvidersSchema,
-} from '@insforge/shared-schemas';
+import { oAuthConfigSchema, OAuthConfigSchema } from '@insforge/shared-schemas';
 import { type OAuthProviderInfo } from '#features/auth/helpers';
 import { SecretInput } from './SecretInput';
 import { useOAuthConfig } from '#features/auth/hooks/useOAuthConfig';
-import { getBackendUrl, isInsForgeCloudProject } from '#lib/utils/utils';
+import { getBackendUrl } from '#lib/utils/utils';
 
 const getCallbackUrl = (provider?: string) => {
   // Use backend API URL for OAuth callback
@@ -98,8 +93,15 @@ export function OAuthConfigDialog({
   onSuccess,
 }: OAuthConfigDialogProps) {
   const { t } = useTranslation('chrome');
-  const { providerConfig, createConfig, updateConfig, isCreating, isUpdating, isLoadingProvider } =
-    useOAuthConfig(mode === 'edit' ? provider?.id : null);
+  const {
+    providerConfig,
+    sharedKeyProviders,
+    createConfig,
+    updateConfig,
+    isCreating,
+    isUpdating,
+    isLoadingProvider,
+  } = useOAuthConfig(mode === 'edit' ? provider?.id : null);
 
   const form = useForm<OAuthConfigSchema & { clientSecret?: string }>({
     resolver: zodResolver(oAuthConfigSchema.extend({ clientSecret: z.string().optional() })),
@@ -118,18 +120,8 @@ export function OAuthConfigDialog({
   const [nativeClientIdsText, setNativeClientIdsText] = useState('');
   const [isClientSecretVisible, setIsClientSecretVisible] = useState(false);
 
-  // Our Cloud only support shared keys of these OAuth Providers for now
-  const sharedKeyProviders: readonly OAuthProvidersSchema[] = [
-    'google',
-    'github',
-    'discord',
-    'linkedin',
-    'facebook',
-    'apple',
-    'microsoft',
-  ] satisfies readonly OAuthProvidersSchema[];
-  const isSharedKeysAvailable =
-    isInsForgeCloudProject() && provider?.id && sharedKeyProviders.includes(provider.id);
+  // The backend knows which providers its platform has a shared OAuth app for.
+  const isSharedKeysAvailable = !!provider && sharedKeyProviders.includes(provider.id);
 
   // Use useFormState hook for better reactivity
   const { isDirty } = useFormState({
@@ -308,27 +300,12 @@ export function OAuthConfigDialog({
 
                 {useSharedKey ? (
                   /* Shared Keys Enabled */
-                  <div className="space-y-6">
-                    <p className="text-sm text-zinc-500 dark:text-neutral-400">
-                      {t('auth.sharedKeysDescription', {
-                        defaultValue:
-                          'Shared keys are created by the InsForge team for development. It helps you get started, but will show a InsForge logo and name on the OAuth screen.',
-                      })}
-                    </p>
-
-                    <div className="flex items-center gap-3">
-                      <img
-                        src={WarningIcon}
-                        alt={t('auth.warning', { defaultValue: 'Warning' })}
-                        className="h-6 w-6"
-                      />
-                      <span className="text-sm font-medium text-zinc-950 dark:text-white">
-                        {t('auth.sharedKeysProductionWarning', {
-                          defaultValue: 'Shared keys should never be used in production',
-                        })}
-                      </span>
-                    </div>
-                  </div>
+                  <p className="text-sm text-zinc-500 dark:text-neutral-400">
+                    {t('auth.sharedKeysDescription', {
+                      defaultValue:
+                        "Sign-in works right away through this platform's own OAuth app, so the provider shows the platform's name to your users. To show your app's name instead, turn this off and add your own client ID and secret.",
+                    })}
+                  </p>
                 ) : (
                   /* Shared Keys Disabled */
                   <div className="space-y-3">

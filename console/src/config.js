@@ -98,6 +98,17 @@ export const config = {
     tokenUrl: process.env.GOOGLE_OAUTH_TOKEN_URL || 'https://oauth2.googleapis.com/token',
     apiUrl: process.env.GOOGLE_DRIVE_API_URL || 'https://www.googleapis.com',
   },
+  // "Sign in with Google" for every project's users, on one platform-owned OAuth client
+  // (Web application) whose authorized redirect URI is
+  // <CONSOLE_ORIGIN>/api/auth/google/callback. Without it, project owners can still add
+  // their own Google client in the project dashboard.
+  googleSignIn: {
+    clientId: process.env.GOOGLE_AUTH_CLIENT_ID || '',
+    clientSecret: process.env.GOOGLE_AUTH_CLIENT_SECRET || '',
+    // Overridable for tests only.
+    authUrl: process.env.GOOGLE_OAUTH_AUTH_URL || 'https://accounts.google.com/o/oauth2/v2/auth',
+    tokenUrl: process.env.GOOGLE_OAUTH_TOKEN_URL || 'https://oauth2.googleapis.com/token',
+  },
   // S3 endpoints must be public https hosts unless this is set (e.g. a MinIO on the
   // same server or private network); then http and private addresses are allowed too.
   allowPrivateS3Endpoints: process.env.ALLOW_PRIVATE_S3_ENDPOINTS === '1',

@@ -26,6 +26,8 @@ export MOJOBASE_TAG=<image tag from the "Publish Mojobase images" workflow, e.g.
 # On the server: secrets go in /opt/mojobase/platform.env (chmod 600), never in the compose file
 #   CONSOLE_SECRET=<openssl rand -hex 32>   keep it: it encrypts project secrets
 #   RESEND_API_KEY=re_...                   optional: enables all email (see below)
+#   GOOGLE_AUTH_CLIENT_ID=...               optional: Google sign-in for every project (see below)
+#   GOOGLE_AUTH_CLIENT_SECRET=...
 #   GOOGLE_DRIVE_CLIENT_ID=...              optional: offsite backups to Google Drive (see Backups)
 #   GOOGLE_DRIVE_CLIENT_SECRET=...
 docker compose -f deploy/platform/docker-compose.yml up -d
@@ -42,6 +44,25 @@ With `RESEND_API_KEY` set (and the sending domain verified in Resend):
   and new accounts must confirm their email before creating projects;
 - every new project is configured to send its own auth emails (verification, password
   reset, magic links) through Resend SMTP; owners can change it in the project dashboard.
+
+## Google sign-in
+
+With `GOOGLE_AUTH_CLIENT_ID` and `GOOGLE_AUTH_CLIENT_SECRET` set, project users can sign in with
+Google through one OAuth client owned by the platform, so project owners have nothing to set up.
+New projects start with it switched on; owners of existing projects add it in their dashboard
+(**Authentication > Auth Methods > Add Auth > Google**), or enter their own client there.
+
+1. In Google Cloud Console, configure the OAuth consent screen (**Google Auth Platform**): external
+   audience, `mojobase.dev` as an authorized domain, and the scopes `openid`, `email` and `profile`.
+   While the app is in "Testing", only listed test users can sign in, so publish it.
+2. Create an **OAuth client ID** of type *Web application* with the authorized redirect URI
+   `https://mojobase.dev/api/auth/google/callback` (`CONSOLE_ORIGIN` + `/api/auth/google/callback`).
+3. Put both values in `/opt/mojobase/platform.env` and recreate the console
+   (`docker compose -f deploy/platform/docker-compose.yml up -d --force-recreate console`). It then
+   updates every project's stack, which restarts each project once.
+
+Google sends people back to the console, which checks the identity and passes it to the project
+signed with that project's own secret. The client secret never reaches a project.
 
 ## Backups
 

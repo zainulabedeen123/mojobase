@@ -143,9 +143,44 @@
   <span class="hljs-punctuation">}</span><span class="hljs-punctuation">,</span>
   <span class="hljs-attr">&quot;error&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">null</span></span>
 <span class="hljs-punctuation">}</span></code></pre></div><hr>
+<h2 id="redirecttosignin"><a class="anchor" href="#redirecttosignin" aria-hidden="true" tabindex="-1">#</a>redirectToSignIn()</h2>
+<p>Send the user to your project&#39;s <a href="/docs/core-concepts/authentication/overview">hosted sign-in page</a>, which offers every method switched on in the dashboard. <code>redirectToSignUp()</code> takes the same options and starts on the sign-up page.</p>
+<h3 id="parameters-2"><a class="anchor" href="#parameters-2" aria-hidden="true" tabindex="-1">#</a>Parameters</h3>
+<ul>
+<li><code>redirectTo</code> (string, optional) - Where to return after signing in. Must be one of the allowed redirect URLs, or <code>localhost</code>. Defaults to the current page</li>
+<li><code>skipBrowserRedirect</code> (boolean, optional) - Return the URL instead of navigating to it</li>
+</ul>
+<h3 id="example-2"><a class="anchor" href="#example-2" aria-hidden="true" tabindex="-1">#</a>Example</h3>
+<div class="code-block"><div class="code-head"><span class="code-title">javascript</span><button class="copy-btn" type="button" aria-label="Copy code">Copy</button></div><pre><code class="hljs language-javascript"><span class="hljs-keyword">await</span> mojobase.<span class="hljs-property">auth</span>.<span class="hljs-title function_">redirectToSignIn</span>({
+  <span class="hljs-attr">redirectTo</span>: <span class="hljs-string">&#x27;http://localhost:3000/dashboard&#x27;</span>,
+});
+
+<span class="hljs-comment">// On /dashboard, the SDK completes the sign-in when it initializes</span>
+<span class="hljs-keyword">const</span> { data } = <span class="hljs-keyword">await</span> mojobase.<span class="hljs-property">auth</span>.<span class="hljs-title function_">getCurrentUser</span>();</code></pre></div><hr>
+<h2 id="signinwithotp"><a class="anchor" href="#signinwithotp" aria-hidden="true" tabindex="-1">#</a>signInWithOtp()</h2>
+<p>Email a 6-digit sign-in code, then sign in with <code>verifyOtp()</code>. New users are created on their first sign-in.</p>
+<h3 id="example-3"><a class="anchor" href="#example-3" aria-hidden="true" tabindex="-1">#</a>Example</h3>
+<div class="code-block"><div class="code-head"><span class="code-title">javascript</span><button class="copy-btn" type="button" aria-label="Copy code">Copy</button></div><pre><code class="hljs language-javascript"><span class="hljs-keyword">await</span> mojobase.<span class="hljs-property">auth</span>.<span class="hljs-title function_">signInWithOtp</span>({ <span class="hljs-attr">email</span>: <span class="hljs-string">&#x27;user@example.com&#x27;</span> });
+
+<span class="hljs-keyword">const</span> { data, error } = <span class="hljs-keyword">await</span> mojobase.<span class="hljs-property">auth</span>.<span class="hljs-title function_">verifyOtp</span>({
+  <span class="hljs-attr">email</span>: <span class="hljs-string">&#x27;user@example.com&#x27;</span>,
+  <span class="hljs-attr">otp</span>: <span class="hljs-string">&#x27;123456&#x27;</span>,
+});</code></pre></div><hr>
+<h2 id="signinwithmagiclink"><a class="anchor" href="#signinwithmagiclink" aria-hidden="true" tabindex="-1">#</a>signInWithMagicLink()</h2>
+<p>Email a link that signs the user in and returns them to <code>redirectTo</code>. The link works once, for 15 minutes, in the browser that requested it.</p>
+<h3 id="parameters-3"><a class="anchor" href="#parameters-3" aria-hidden="true" tabindex="-1">#</a>Parameters</h3>
+<ul>
+<li><code>email</code> (string, required) - User&#39;s email address</li>
+<li><code>redirectTo</code> (string, optional) - Same rules as <code>redirectToSignIn()</code></li>
+</ul>
+<h3 id="example-4"><a class="anchor" href="#example-4" aria-hidden="true" tabindex="-1">#</a>Example</h3>
+<div class="code-block"><div class="code-head"><span class="code-title">javascript</span><button class="copy-btn" type="button" aria-label="Copy code">Copy</button></div><pre><code class="hljs language-javascript"><span class="hljs-keyword">const</span> { error } = <span class="hljs-keyword">await</span> mojobase.<span class="hljs-property">auth</span>.<span class="hljs-title function_">signInWithMagicLink</span>({
+  <span class="hljs-attr">email</span>: <span class="hljs-string">&#x27;user@example.com&#x27;</span>,
+  <span class="hljs-attr">redirectTo</span>: <span class="hljs-string">&#x27;http://localhost:3000/dashboard&#x27;</span>,
+});</code></pre></div><hr>
 <h2 id="signinwithoauth"><a class="anchor" href="#signinwithoauth" aria-hidden="true" tabindex="-1">#</a>signInWithOAuth()</h2>
 <p>Start OAuth authentication flow with configured providers (built-in providers like Google/GitHub, plus any custom provider key configured from the dashboard).</p>
-<h3 id="parameters-2"><a class="anchor" href="#parameters-2" aria-hidden="true" tabindex="-1">#</a>Parameters</h3>
+<h3 id="parameters-4"><a class="anchor" href="#parameters-4" aria-hidden="true" tabindex="-1">#</a>Parameters</h3>
 <ul>
 <li><code>provider</code> (string, required) - OAuth provider key (e.g., <code>google</code>, <code>github</code>, or custom provider key like <code>okta-company</code>)</li>
 <li><code>redirectTo</code> (string, required) - URL to redirect after authentication</li>
@@ -158,7 +193,7 @@
   <span class="hljs-attr">error</span>: <span class="hljs-title class_">Error</span> | <span class="hljs-literal">null</span>
 }</code></pre></div><div class="callout callout-note"><span class="callout-icon" aria-hidden="true">i</span><div class="callout-body"><p>After OAuth redirect, SDK automatically detects the callback <code>insforge_code</code>, exchanges it for a
 session, and saves the session automatically.</p>
-</div></div><h3 id="example-2"><a class="anchor" href="#example-2" aria-hidden="true" tabindex="-1">#</a>Example</h3>
+</div></div><h3 id="example-5"><a class="anchor" href="#example-5" aria-hidden="true" tabindex="-1">#</a>Example</h3>
 <div class="code-block"><div class="code-head"><span class="code-title">javascript</span><button class="copy-btn" type="button" aria-label="Copy code">Copy</button></div><pre><code class="hljs language-javascript"><span class="hljs-comment">// Default: auto-redirect</span>
 <span class="hljs-keyword">await</span> mojobase.<span class="hljs-property">auth</span>.<span class="hljs-title function_">signInWithOAuth</span>(<span class="hljs-string">&#x27;google&#x27;</span>, {
   <span class="hljs-attr">redirectTo</span>: <span class="hljs-string">&#x27;http://localhost:3000/dashboard&#x27;</span>,
@@ -186,12 +221,12 @@ or <code>scope</code>; Mojobase sets those values on the server and ignores coll
 <span class="hljs-punctuation">}</span></code></pre></div><hr>
 <h2 id="signout"><a class="anchor" href="#signout" aria-hidden="true" tabindex="-1">#</a>signOut()</h2>
 <p>Sign out the current user and clear session.</p>
-<h3 id="parameters-3"><a class="anchor" href="#parameters-3" aria-hidden="true" tabindex="-1">#</a>Parameters</h3>
+<h3 id="parameters-5"><a class="anchor" href="#parameters-5" aria-hidden="true" tabindex="-1">#</a>Parameters</h3>
 <p>None</p>
 <h3 id="returns-3"><a class="anchor" href="#returns-3" aria-hidden="true" tabindex="-1">#</a>Returns</h3>
 <div class="code-block"><div class="code-head"><span class="code-title">typescript</span><button class="copy-btn" type="button" aria-label="Copy code">Copy</button></div><pre><code class="hljs language-typescript">{
   <span class="hljs-attr">error</span>: <span class="hljs-title class_">Error</span> | <span class="hljs-literal">null</span>;
-}</code></pre></div><h3 id="example-3"><a class="anchor" href="#example-3" aria-hidden="true" tabindex="-1">#</a>Example</h3>
+}</code></pre></div><h3 id="example-6"><a class="anchor" href="#example-6" aria-hidden="true" tabindex="-1">#</a>Example</h3>
 <div class="code-block"><div class="code-head"><span class="code-title">javascript</span><button class="copy-btn" type="button" aria-label="Copy code">Copy</button></div><pre><code class="hljs language-javascript"><span class="hljs-keyword">const</span> { error } = <span class="hljs-keyword">await</span> mojobase.<span class="hljs-property">auth</span>.<span class="hljs-title function_">signOut</span>();</code></pre></div><h3 id="output-3"><a class="anchor" href="#output-3" aria-hidden="true" tabindex="-1">#</a>Output</h3>
 <div class="code-block"><div class="code-head"><span class="code-title">json</span><button class="copy-btn" type="button" aria-label="Copy code">Copy</button></div><pre><code class="hljs language-json"><span class="hljs-punctuation">{</span>
   <span class="hljs-attr">&quot;error&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-literal"><span class="hljs-keyword">null</span></span>
@@ -200,7 +235,7 @@ or <code>scope</code>; Mojobase sets those values on the server and ignores coll
 <p>Get the currently signed-in user.</p>
 <p>For browser apps, call <code>auth.getCurrentUser()</code> during startup. If a valid httpOnly refresh cookie is present, the SDK will refresh the session automatically before returning the user.</p>
 <p>For server mode, call <code>refreshSession({ refreshToken })</code> explicitly when you need to refresh an expired access token.</p>
-<h3 id="parameters-4"><a class="anchor" href="#parameters-4" aria-hidden="true" tabindex="-1">#</a>Parameters</h3>
+<h3 id="parameters-6"><a class="anchor" href="#parameters-6" aria-hidden="true" tabindex="-1">#</a>Parameters</h3>
 <p>None</p>
 <h3 id="returns-4"><a class="anchor" href="#returns-4" aria-hidden="true" tabindex="-1">#</a>Returns</h3>
 <div class="code-block"><div class="code-head"><span class="code-title">typescript</span><button class="copy-btn" type="button" aria-label="Copy code">Copy</button></div><pre><code class="hljs language-typescript">{
@@ -208,7 +243,7 @@ or <code>scope</code>; Mojobase sets those values on the server and ignores coll
     <span class="hljs-attr">user</span>: { id, email, emailVerified, providers, createdAt, updatedAt, profile, metadata } | <span class="hljs-literal">null</span>
   },
   <span class="hljs-attr">error</span>: <span class="hljs-title class_">Error</span> | <span class="hljs-literal">null</span>
-}</code></pre></div><h3 id="example-4"><a class="anchor" href="#example-4" aria-hidden="true" tabindex="-1">#</a>Example</h3>
+}</code></pre></div><h3 id="example-7"><a class="anchor" href="#example-7" aria-hidden="true" tabindex="-1">#</a>Example</h3>
 <div class="code-block"><div class="code-head"><span class="code-title">javascript</span><button class="copy-btn" type="button" aria-label="Copy code">Copy</button></div><pre><code class="hljs language-javascript"><span class="hljs-keyword">const</span> { data, error } = <span class="hljs-keyword">await</span> mojobase.<span class="hljs-property">auth</span>.<span class="hljs-title function_">getCurrentUser</span>();
 
 <span class="hljs-keyword">if</span> (data.<span class="hljs-property">user</span>) {
@@ -234,7 +269,7 @@ or <code>scope</code>; Mojobase sets those values on the server and ignores coll
 <span class="hljs-punctuation">}</span></code></pre></div><hr>
 <h2 id="getprofile"><a class="anchor" href="#getprofile" aria-hidden="true" tabindex="-1">#</a>getProfile()</h2>
 <p>Get any user&#39;s public profile by ID. Returns a flat profile object with all fields at the top level.</p>
-<h3 id="parameters-5"><a class="anchor" href="#parameters-5" aria-hidden="true" tabindex="-1">#</a>Parameters</h3>
+<h3 id="parameters-7"><a class="anchor" href="#parameters-7" aria-hidden="true" tabindex="-1">#</a>Parameters</h3>
 <ul>
 <li><code>userId</code> (string, required) - User ID to fetch profile for</li>
 </ul>
@@ -249,7 +284,7 @@ or <code>scope</code>; Mojobase sets those values on the server and ignores coll
     ...customFields
   } | <span class="hljs-literal">null</span>,
   <span class="hljs-attr">error</span>: <span class="hljs-title class_">Error</span> | <span class="hljs-literal">null</span>
-}</code></pre></div><h3 id="example-5"><a class="anchor" href="#example-5" aria-hidden="true" tabindex="-1">#</a>Example</h3>
+}</code></pre></div><h3 id="example-8"><a class="anchor" href="#example-8" aria-hidden="true" tabindex="-1">#</a>Example</h3>
 <div class="code-block"><div class="code-head"><span class="code-title">javascript</span><button class="copy-btn" type="button" aria-label="Copy code">Copy</button></div><pre><code class="hljs language-javascript"><span class="hljs-keyword">const</span> { data, error } = <span class="hljs-keyword">await</span> mojobase.<span class="hljs-property">auth</span>.<span class="hljs-title function_">getProfile</span>(<span class="hljs-string">&#x27;usr_xyz789&#x27;</span>);
 
 <span class="hljs-keyword">if</span> (data) {
@@ -269,7 +304,7 @@ or <code>scope</code>; Mojobase sets those values on the server and ignores coll
 <span class="hljs-punctuation">}</span></code></pre></div><hr>
 <h2 id="setprofile"><a class="anchor" href="#setprofile" aria-hidden="true" tabindex="-1">#</a>setProfile()</h2>
 <p>Update current user&#39;s profile in users table. Supports any dynamic fields and returns the updated profile as a flat object.</p>
-<h3 id="parameters-6"><a class="anchor" href="#parameters-6" aria-hidden="true" tabindex="-1">#</a>Parameters</h3>
+<h3 id="parameters-8"><a class="anchor" href="#parameters-8" aria-hidden="true" tabindex="-1">#</a>Parameters</h3>
 <ul>
 <li><code>profile</code> (object) - A key-value map of profile fields to update. Any fields are accepted.</li>
 </ul>
@@ -289,7 +324,7 @@ or <code>scope</code>; Mojobase sets those values on the server and ignores coll
     ...customFields
   } | <span class="hljs-literal">null</span>,
   <span class="hljs-attr">error</span>: <span class="hljs-title class_">Error</span> | <span class="hljs-literal">null</span>
-}</code></pre></div><h3 id="example-6"><a class="anchor" href="#example-6" aria-hidden="true" tabindex="-1">#</a>Example</h3>
+}</code></pre></div><h3 id="example-9"><a class="anchor" href="#example-9" aria-hidden="true" tabindex="-1">#</a>Example</h3>
 <div class="code-block"><div class="code-head"><span class="code-title">javascript</span><button class="copy-btn" type="button" aria-label="Copy code">Copy</button></div><pre><code class="hljs language-javascript"><span class="hljs-keyword">const</span> { data, error } = <span class="hljs-keyword">await</span> mojobase.<span class="hljs-property">auth</span>.<span class="hljs-title function_">setProfile</span>({
   <span class="hljs-attr">name</span>: <span class="hljs-string">&#x27;JohnDev&#x27;</span>,
   <span class="hljs-attr">bio</span>: <span class="hljs-string">&#x27;Full-stack developer&#x27;</span>,
@@ -311,7 +346,7 @@ or <code>scope</code>; Mojobase sets those values on the server and ignores coll
 <h2 id="resendverificationemail"><a class="anchor" href="#resendverificationemail" aria-hidden="true" tabindex="-1">#</a>resendVerificationEmail()</h2>
 <p>Resend email verification when the previous OTP has expired or was not received. Uses the method configured in auth settings (<code>verifyEmailMethod</code>). When method is <code>code</code>, sends a 6-digit numeric code. When method is <code>link</code>, sends a browser verification link that goes through a Mojobase backend endpoint first.</p>
 <div class="callout callout-note"><span class="callout-icon" aria-hidden="true">i</span><div class="callout-body"><p>This endpoint prevents user enumeration by returning success even if the email doesn&#39;t exist.</p>
-</div></div><h3 id="parameters-7"><a class="anchor" href="#parameters-7" aria-hidden="true" tabindex="-1">#</a>Parameters</h3>
+</div></div><h3 id="parameters-9"><a class="anchor" href="#parameters-9" aria-hidden="true" tabindex="-1">#</a>Parameters</h3>
 <ul>
 <li><code>email</code> (string, required) - User&#39;s email address</li>
 <li><code>redirectTo</code> (string, optional) - Used for link-based email verification. The email link always opens a Mojobase backend endpoint first; after the token is verified, Mojobase redirects the browser to this URL with the verification result. Required when <code>verifyEmailMethod</code> is set to <code>link</code>. This URL must be included in <code>allowedRedirectUrls</code>. Recommended: use your app&#39;s sign-in page.</li>
@@ -320,7 +355,7 @@ or <code>scope</code>; Mojobase sets those values on the server and ignores coll
 <div class="code-block"><div class="code-head"><span class="code-title">typescript</span><button class="copy-btn" type="button" aria-label="Copy code">Copy</button></div><pre><code class="hljs language-typescript">{
   <span class="hljs-attr">data</span>: { <span class="hljs-attr">success</span>: <span class="hljs-built_in">boolean</span>, <span class="hljs-attr">message</span>: <span class="hljs-built_in">string</span> } | <span class="hljs-literal">null</span>,
   <span class="hljs-attr">error</span>: <span class="hljs-title class_">Error</span> | <span class="hljs-literal">null</span>
-}</code></pre></div><h3 id="example-7"><a class="anchor" href="#example-7" aria-hidden="true" tabindex="-1">#</a>Example</h3>
+}</code></pre></div><h3 id="example-10"><a class="anchor" href="#example-10" aria-hidden="true" tabindex="-1">#</a>Example</h3>
 <div class="code-block"><div class="code-head"><span class="code-title">javascript</span><button class="copy-btn" type="button" aria-label="Copy code">Copy</button></div><pre><code class="hljs language-javascript"><span class="hljs-keyword">const</span> { data, error } = <span class="hljs-keyword">await</span> mojobase.<span class="hljs-property">auth</span>.<span class="hljs-title function_">resendVerificationEmail</span>({
   <span class="hljs-attr">email</span>: <span class="hljs-string">&#x27;user@example.com&#x27;</span>,
   <span class="hljs-attr">redirectTo</span>: <span class="hljs-string">&#x27;http://localhost:3000/sign-in&#x27;</span>,
@@ -349,7 +384,7 @@ or <code>scope</code>; Mojobase sets those values on the server and ignores coll
 <li><code>insforge_error</code>: Present only when <code>insforge_status=error</code>. Human-readable error message for display or logging.</li>
 </ul>
 <p>Recommended handling: use your sign-in page as <code>redirectTo</code>. When <code>insforge_status=success</code>, show a confirmation message and ask the user to sign in with their email and password.</p>
-<h3 id="parameters-8"><a class="anchor" href="#parameters-8" aria-hidden="true" tabindex="-1">#</a>Parameters</h3>
+<h3 id="parameters-10"><a class="anchor" href="#parameters-10" aria-hidden="true" tabindex="-1">#</a>Parameters</h3>
 <ul>
 <li><code>email</code> (string, required) - User&#39;s email address</li>
 <li><code>otp</code> (string, required) - 6-digit verification code</li>
@@ -361,7 +396,7 @@ or <code>scope</code>; Mojobase sets those values on the server and ignores coll
     <span class="hljs-attr">user</span>: { id, email, emailVerified, ... }
   } | <span class="hljs-literal">null</span>,
   <span class="hljs-attr">error</span>: <span class="hljs-title class_">Error</span> | <span class="hljs-literal">null</span>
-}</code></pre></div><h3 id="example-8"><a class="anchor" href="#example-8" aria-hidden="true" tabindex="-1">#</a>Example</h3>
+}</code></pre></div><h3 id="example-11"><a class="anchor" href="#example-11" aria-hidden="true" tabindex="-1">#</a>Example</h3>
 <div class="code-block"><div class="code-head"><span class="code-title">javascript</span><button class="copy-btn" type="button" aria-label="Copy code">Copy</button></div><pre><code class="hljs language-javascript"><span class="hljs-keyword">const</span> { data, error } = <span class="hljs-keyword">await</span> mojobase.<span class="hljs-property">auth</span>.<span class="hljs-title function_">verifyEmail</span>({
   <span class="hljs-attr">email</span>: <span class="hljs-string">&#x27;user@example.com&#x27;</span>,
   <span class="hljs-attr">otp</span>: <span class="hljs-string">&#x27;123456&#x27;</span>,
@@ -384,7 +419,7 @@ or <code>scope</code>; Mojobase sets those values on the server and ignores coll
 <h2 id="sendresetpasswordemail"><a class="anchor" href="#sendresetpasswordemail" aria-hidden="true" tabindex="-1">#</a>sendResetPasswordEmail()</h2>
 <p>Send password reset email using the method configured in auth settings (<code>resetPasswordMethod</code>). When method is <code>code</code>, sends a 6-digit numeric code for two-step flow. When method is <code>link</code>, sends a browser reset link that goes through a Mojobase backend endpoint first.</p>
 <div class="callout callout-note"><span class="callout-icon" aria-hidden="true">i</span><div class="callout-body"><p>This endpoint prevents user enumeration by returning success even if the email doesn&#39;t exist.</p>
-</div></div><h3 id="parameters-9"><a class="anchor" href="#parameters-9" aria-hidden="true" tabindex="-1">#</a>Parameters</h3>
+</div></div><h3 id="parameters-11"><a class="anchor" href="#parameters-11" aria-hidden="true" tabindex="-1">#</a>Parameters</h3>
 <ul>
 <li><code>email</code> (string, required) - User&#39;s email address</li>
 <li><code>redirectTo</code> (string, optional) - Used for link-based password reset. The email link always opens a Mojobase backend endpoint first; Mojobase then redirects the browser to this URL with the reset <code>token</code> in the query string so your app can render its own reset-password page. Required when <code>resetPasswordMethod</code> is set to <code>link</code>. This URL must be included in <code>allowedRedirectUrls</code>. Recommended: use your app&#39;s dedicated reset-password page.</li>
@@ -393,7 +428,7 @@ or <code>scope</code>; Mojobase sets those values on the server and ignores coll
 <div class="code-block"><div class="code-head"><span class="code-title">typescript</span><button class="copy-btn" type="button" aria-label="Copy code">Copy</button></div><pre><code class="hljs language-typescript">{
   <span class="hljs-attr">data</span>: { <span class="hljs-attr">success</span>: <span class="hljs-built_in">boolean</span>, <span class="hljs-attr">message</span>: <span class="hljs-built_in">string</span> } | <span class="hljs-literal">null</span>,
   <span class="hljs-attr">error</span>: <span class="hljs-title class_">Error</span> | <span class="hljs-literal">null</span>
-}</code></pre></div><h3 id="example-9"><a class="anchor" href="#example-9" aria-hidden="true" tabindex="-1">#</a>Example</h3>
+}</code></pre></div><h3 id="example-12"><a class="anchor" href="#example-12" aria-hidden="true" tabindex="-1">#</a>Example</h3>
 <div class="code-block"><div class="code-head"><span class="code-title">javascript</span><button class="copy-btn" type="button" aria-label="Copy code">Copy</button></div><pre><code class="hljs language-javascript"><span class="hljs-keyword">const</span> { data, error } = <span class="hljs-keyword">await</span> mojobase.<span class="hljs-property">auth</span>.<span class="hljs-title function_">sendResetPasswordEmail</span>({
   <span class="hljs-attr">email</span>: <span class="hljs-string">&#x27;user@example.com&#x27;</span>,
   <span class="hljs-attr">redirectTo</span>: <span class="hljs-string">&#x27;http://localhost:3000/reset-password&#x27;</span>,
@@ -412,7 +447,7 @@ or <code>scope</code>; Mojobase sets those values on the server and ignores coll
 <h2 id="exchangeresetpasswordtoken"><a class="anchor" href="#exchangeresetpasswordtoken" aria-hidden="true" tabindex="-1">#</a>exchangeResetPasswordToken()</h2>
 <p>Exchange a 6-digit reset password code for a reset token. This is step 1 of the two-step password reset flow (only used when <code>resetPasswordMethod</code> is <code>code</code>).</p>
 <div class="callout callout-note"><span class="callout-icon" aria-hidden="true">i</span><div class="callout-body"><p>This endpoint is not used when <code>resetPasswordMethod</code> is <code>link</code>, because the browser reset-link flow uses the emailed link token directly.</p>
-</div></div><h3 id="parameters-10"><a class="anchor" href="#parameters-10" aria-hidden="true" tabindex="-1">#</a>Parameters</h3>
+</div></div><h3 id="parameters-12"><a class="anchor" href="#parameters-12" aria-hidden="true" tabindex="-1">#</a>Parameters</h3>
 <ul>
 <li><code>email</code> (string, required) - User&#39;s email address</li>
 <li><code>code</code> (string, required) - 6-digit code from the email</li>
@@ -421,7 +456,7 @@ or <code>scope</code>; Mojobase sets those values on the server and ignores coll
 <div class="code-block"><div class="code-head"><span class="code-title">typescript</span><button class="copy-btn" type="button" aria-label="Copy code">Copy</button></div><pre><code class="hljs language-typescript">{
   <span class="hljs-attr">data</span>: { <span class="hljs-attr">token</span>: <span class="hljs-built_in">string</span>, <span class="hljs-attr">expiresAt</span>: <span class="hljs-built_in">string</span> } | <span class="hljs-literal">null</span>,
   <span class="hljs-attr">error</span>: <span class="hljs-title class_">Error</span> | <span class="hljs-literal">null</span>
-}</code></pre></div><h3 id="example-10"><a class="anchor" href="#example-10" aria-hidden="true" tabindex="-1">#</a>Example</h3>
+}</code></pre></div><h3 id="example-13"><a class="anchor" href="#example-13" aria-hidden="true" tabindex="-1">#</a>Example</h3>
 <div class="code-block"><div class="code-head"><span class="code-title">javascript</span><button class="copy-btn" type="button" aria-label="Copy code">Copy</button></div><pre><code class="hljs language-javascript"><span class="hljs-keyword">const</span> { data, error } = <span class="hljs-keyword">await</span> mojobase.<span class="hljs-property">auth</span>.<span class="hljs-title function_">exchangeResetPasswordToken</span>({
   <span class="hljs-attr">email</span>: <span class="hljs-string">&#x27;user@example.com&#x27;</span>,
   <span class="hljs-attr">code</span>: <span class="hljs-string">&#x27;123456&#x27;</span>,
@@ -447,7 +482,7 @@ or <code>scope</code>; Mojobase sets those values on the server and ignores coll
 <li><strong>Magic link token</strong>: Provided in the reset page URL from <code>sendResetPasswordEmail</code> when method is <code>link</code></li>
 <li><strong>Reset token</strong>: From <code>exchangeResetPasswordToken</code> after code verification when method is <code>code</code></li>
 </ul>
-<h3 id="parameters-11"><a class="anchor" href="#parameters-11" aria-hidden="true" tabindex="-1">#</a>Parameters</h3>
+<h3 id="parameters-13"><a class="anchor" href="#parameters-13" aria-hidden="true" tabindex="-1">#</a>Parameters</h3>
 <ul>
 <li><code>newPassword</code> (string, required) - New password for the user</li>
 <li><code>otp</code> (string, required) - Reset token or magic link token</li>
@@ -466,7 +501,7 @@ or <code>scope</code>; Mojobase sets those values on the server and ignores coll
 <div class="code-block"><div class="code-head"><span class="code-title">typescript</span><button class="copy-btn" type="button" aria-label="Copy code">Copy</button></div><pre><code class="hljs language-typescript">{
   <span class="hljs-attr">data</span>: { <span class="hljs-attr">message</span>: <span class="hljs-built_in">string</span> } | <span class="hljs-literal">null</span>,
   <span class="hljs-attr">error</span>: <span class="hljs-title class_">Error</span> | <span class="hljs-literal">null</span>
-}</code></pre></div><h3 id="example-11"><a class="anchor" href="#example-11" aria-hidden="true" tabindex="-1">#</a>Example</h3>
+}</code></pre></div><h3 id="example-14"><a class="anchor" href="#example-14" aria-hidden="true" tabindex="-1">#</a>Example</h3>
 <div class="code-block"><div class="code-head"><span class="code-title">javascript</span><button class="copy-btn" type="button" aria-label="Copy code">Copy</button></div><pre><code class="hljs language-javascript"><span class="hljs-comment">// Code method flow: after exchangeResetPasswordToken</span>
 <span class="hljs-keyword">const</span> { data, error } = <span class="hljs-keyword">await</span> mojobase.<span class="hljs-property">auth</span>.<span class="hljs-title function_">resetPassword</span>({
   <span class="hljs-attr">newPassword</span>: <span class="hljs-string">&#x27;newSecurePassword123&#x27;</span>,
@@ -511,7 +546,7 @@ or <code>scope</code>; Mojobase sets those values on the server and ignores coll
         <p><a href="https://mojobase.dev">mojobase.dev</a> · <a href="https://github.com/zainulabedeen123/mojobase" rel="noopener">GitHub</a></p>
       </footer>
     </article>
-    <nav class="toc" aria-label="On this page"><div class="toc-title">On this page</div><ul><li class="toc-d2"><a href="#installation">Installation</a></li><li class="toc-d2"><a href="#signup">signUp()</a></li><li class="toc-d3"><a href="#parameters">Parameters</a></li><li class="toc-d3"><a href="#returns">Returns</a></li><li class="toc-d3"><a href="#example">Example</a></li><li class="toc-d3"><a href="#output">Output</a></li><li class="toc-d2"><a href="#signinwithpassword">signInWithPassword()</a></li><li class="toc-d3"><a href="#parameters-1">Parameters</a></li><li class="toc-d3"><a href="#returns-1">Returns</a></li><li class="toc-d3"><a href="#example-1">Example</a></li><li class="toc-d3"><a href="#output-1">Output</a></li><li class="toc-d2"><a href="#signinwithoauth">signInWithOAuth()</a></li><li class="toc-d3"><a href="#parameters-2">Parameters</a></li><li class="toc-d3"><a href="#returns-2">Returns</a></li><li class="toc-d3"><a href="#example-2">Example</a></li><li class="toc-d3"><a href="#output-2">Output</a></li><li class="toc-d2"><a href="#signout">signOut()</a></li><li class="toc-d3"><a href="#parameters-3">Parameters</a></li><li class="toc-d3"><a href="#returns-3">Returns</a></li><li class="toc-d3"><a href="#example-3">Example</a></li><li class="toc-d3"><a href="#output-3">Output</a></li><li class="toc-d2"><a href="#getcurrentuser">getCurrentUser()</a></li><li class="toc-d3"><a href="#parameters-4">Parameters</a></li><li class="toc-d3"><a href="#returns-4">Returns</a></li><li class="toc-d3"><a href="#example-4">Example</a></li><li class="toc-d3"><a href="#output-4">Output</a></li><li class="toc-d2"><a href="#getprofile">getProfile()</a></li><li class="toc-d3"><a href="#parameters-5">Parameters</a></li><li class="toc-d3"><a href="#returns-5">Returns</a></li><li class="toc-d3"><a href="#example-5">Example</a></li><li class="toc-d3"><a href="#output-5">Output</a></li><li class="toc-d2"><a href="#setprofile">setProfile()</a></li><li class="toc-d3"><a href="#parameters-6">Parameters</a></li><li class="toc-d3"><a href="#returns-6">Returns</a></li><li class="toc-d3"><a href="#example-6">Example</a></li><li class="toc-d3"><a href="#output-6">Output</a></li><li class="toc-d2"><a href="#resendverificationemail">resendVerificationEmail()</a></li><li class="toc-d3"><a href="#parameters-7">Parameters</a></li><li class="toc-d3"><a href="#returns-7">Returns</a></li><li class="toc-d3"><a href="#example-7">Example</a></li><li class="toc-d3"><a href="#output-7">Output</a></li><li class="toc-d2"><a href="#verifyemail">verifyEmail()</a></li><li class="toc-d3"><a href="#parameters-8">Parameters</a></li><li class="toc-d3"><a href="#returns-8">Returns</a></li><li class="toc-d3"><a href="#example-8">Example</a></li><li class="toc-d3"><a href="#output-8">Output</a></li><li class="toc-d2"><a href="#sendresetpasswordemail">sendResetPasswordEmail()</a></li><li class="toc-d3"><a href="#parameters-9">Parameters</a></li><li class="toc-d3"><a href="#returns-9">Returns</a></li><li class="toc-d3"><a href="#example-9">Example</a></li><li class="toc-d3"><a href="#output-9">Output</a></li><li class="toc-d2"><a href="#exchangeresetpasswordtoken">exchangeResetPasswordToken()</a></li><li class="toc-d3"><a href="#parameters-10">Parameters</a></li><li class="toc-d3"><a href="#returns-10">Returns</a></li><li class="toc-d3"><a href="#example-10">Example</a></li><li class="toc-d3"><a href="#output-10">Output</a></li><li class="toc-d2"><a href="#resetpassword">resetPassword()</a></li><li class="toc-d3"><a href="#parameters-11">Parameters</a></li><li class="toc-d3"><a href="#returns-11">Returns</a></li><li class="toc-d3"><a href="#example-11">Example</a></li><li class="toc-d3"><a href="#output-11">Output</a></li><li class="toc-d2"><a href="#error-handling">Error Handling</a></li></ul></nav>
+    <nav class="toc" aria-label="On this page"><div class="toc-title">On this page</div><ul><li class="toc-d2"><a href="#installation">Installation</a></li><li class="toc-d2"><a href="#signup">signUp()</a></li><li class="toc-d3"><a href="#parameters">Parameters</a></li><li class="toc-d3"><a href="#returns">Returns</a></li><li class="toc-d3"><a href="#example">Example</a></li><li class="toc-d3"><a href="#output">Output</a></li><li class="toc-d2"><a href="#signinwithpassword">signInWithPassword()</a></li><li class="toc-d3"><a href="#parameters-1">Parameters</a></li><li class="toc-d3"><a href="#returns-1">Returns</a></li><li class="toc-d3"><a href="#example-1">Example</a></li><li class="toc-d3"><a href="#output-1">Output</a></li><li class="toc-d2"><a href="#redirecttosignin">redirectToSignIn()</a></li><li class="toc-d3"><a href="#parameters-2">Parameters</a></li><li class="toc-d3"><a href="#example-2">Example</a></li><li class="toc-d2"><a href="#signinwithotp">signInWithOtp()</a></li><li class="toc-d3"><a href="#example-3">Example</a></li><li class="toc-d2"><a href="#signinwithmagiclink">signInWithMagicLink()</a></li><li class="toc-d3"><a href="#parameters-3">Parameters</a></li><li class="toc-d3"><a href="#example-4">Example</a></li><li class="toc-d2"><a href="#signinwithoauth">signInWithOAuth()</a></li><li class="toc-d3"><a href="#parameters-4">Parameters</a></li><li class="toc-d3"><a href="#returns-2">Returns</a></li><li class="toc-d3"><a href="#example-5">Example</a></li><li class="toc-d3"><a href="#output-2">Output</a></li><li class="toc-d2"><a href="#signout">signOut()</a></li><li class="toc-d3"><a href="#parameters-5">Parameters</a></li><li class="toc-d3"><a href="#returns-3">Returns</a></li><li class="toc-d3"><a href="#example-6">Example</a></li><li class="toc-d3"><a href="#output-3">Output</a></li><li class="toc-d2"><a href="#getcurrentuser">getCurrentUser()</a></li><li class="toc-d3"><a href="#parameters-6">Parameters</a></li><li class="toc-d3"><a href="#returns-4">Returns</a></li><li class="toc-d3"><a href="#example-7">Example</a></li><li class="toc-d3"><a href="#output-4">Output</a></li><li class="toc-d2"><a href="#getprofile">getProfile()</a></li><li class="toc-d3"><a href="#parameters-7">Parameters</a></li><li class="toc-d3"><a href="#returns-5">Returns</a></li><li class="toc-d3"><a href="#example-8">Example</a></li><li class="toc-d3"><a href="#output-5">Output</a></li><li class="toc-d2"><a href="#setprofile">setProfile()</a></li><li class="toc-d3"><a href="#parameters-8">Parameters</a></li><li class="toc-d3"><a href="#returns-6">Returns</a></li><li class="toc-d3"><a href="#example-9">Example</a></li><li class="toc-d3"><a href="#output-6">Output</a></li><li class="toc-d2"><a href="#resendverificationemail">resendVerificationEmail()</a></li><li class="toc-d3"><a href="#parameters-9">Parameters</a></li><li class="toc-d3"><a href="#returns-7">Returns</a></li><li class="toc-d3"><a href="#example-10">Example</a></li><li class="toc-d3"><a href="#output-7">Output</a></li><li class="toc-d2"><a href="#verifyemail">verifyEmail()</a></li><li class="toc-d3"><a href="#parameters-10">Parameters</a></li><li class="toc-d3"><a href="#returns-8">Returns</a></li><li class="toc-d3"><a href="#example-11">Example</a></li><li class="toc-d3"><a href="#output-8">Output</a></li><li class="toc-d2"><a href="#sendresetpasswordemail">sendResetPasswordEmail()</a></li><li class="toc-d3"><a href="#parameters-11">Parameters</a></li><li class="toc-d3"><a href="#returns-9">Returns</a></li><li class="toc-d3"><a href="#example-12">Example</a></li><li class="toc-d3"><a href="#output-9">Output</a></li><li class="toc-d2"><a href="#exchangeresetpasswordtoken">exchangeResetPasswordToken()</a></li><li class="toc-d3"><a href="#parameters-12">Parameters</a></li><li class="toc-d3"><a href="#returns-10">Returns</a></li><li class="toc-d3"><a href="#example-13">Example</a></li><li class="toc-d3"><a href="#output-10">Output</a></li><li class="toc-d2"><a href="#resetpassword">resetPassword()</a></li><li class="toc-d3"><a href="#parameters-13">Parameters</a></li><li class="toc-d3"><a href="#returns-11">Returns</a></li><li class="toc-d3"><a href="#example-14">Example</a></li><li class="toc-d3"><a href="#output-11">Output</a></li><li class="toc-d2"><a href="#error-handling">Error Handling</a></li></ul></nav>
   </main>
 </div>
 <div class="search-modal" data-search-modal hidden>

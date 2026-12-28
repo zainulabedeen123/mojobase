@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { AuthService } from '@/services/auth/auth.service.js';
 import { AuthConfigService } from '@/services/auth/auth-config.service.js';
 import { AuthOTPService, OTPPurpose } from '@/services/auth/auth-otp.service.js';
+import { OAuthPKCEService } from '@/services/auth/oauth-pkce.service.js';
 import { AuditService } from '@/services/logs/audit.service.js';
 import { TokenManager, type RefreshTokenPayload } from '@/infra/security/token.manager.js';
 import { SecretService } from '@/services/secrets/secret.service.js';
@@ -12,6 +13,7 @@ import { AuthRequest, verifyAdmin, verifyUser, verifyToken } from '@/api/middlew
 import adminRouter from './admin.routes.js';
 import oauthRouter from './oauth.routes.js';
 import customOAuthRouter from './custom-oauth.routes.js';
+import hostedRouter from './hosted.routes.js';
 import {
   idTokenSignInRateLimiter,
   sendEmailOTPLimiter,
@@ -31,6 +33,8 @@ import {
   createUserRequestSchema,
   createSessionRequestSchema,
   sendOTPRequestSchema,
+  sendMagicLinkRequestSchema,
+  verifyMagicLinkRequestSchema,
   refreshSessionRequestSchema,
   deleteUsersRequestSchema,
   listUsersRequestSchema,
@@ -43,6 +47,7 @@ import {
   type CreateUserResponse,
   type CreateSessionResponse,
   type VerifyEmailResponse,
+  type AuthRedirectResponse,
   type ExchangeResetPasswordTokenResponse,
   type ResetPasswordResponse,
   type GetCurrentSessionResponse,
@@ -95,6 +100,7 @@ function buildRedirectUrl(baseUrl: string, params: Record<string, string>): stri
 router.use('/admin', adminRouter);
 router.use('/oauth/custom', customOAuthRouter);
 router.use('/oauth', oauthRouter);
+router.use('/hosted', hostedRouter);
 
 // GET /api/auth/email/verify-link - Browser-based link verification flow
 // This endpoint is meant for email clicks. It verifies the link token on the backend
@@ -834,6 +840,76 @@ router.post(
         },
         202
       );
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+// POST /api/auth/email/send-magic-link - Email a one-click sign-in link
+router.post(
+  '/email/send-magic-link',
+  sendEmailOTPLimiter,
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const validationResult = sendMagicLinkRequestSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        throw new AppError(
+          validationResult.error.issues.map((e) => `${e.path.join('.')}: ${e.message}`).join(', '),
+          400,
+          ERROR_CODES.INVALID_INPUT
+        );
+      }
+
+      const { email, redirectTo, codeChallenge } = validationResult.data;
+      await authService.sendMagicLink(email, redirectTo, codeChallenge);
+
+      successResponse(
+        res,
+        {
+          success: true,
+          message: 'If sign-in is available for this email, we have sent a sign-in link.',
+        },
+        202
+      );
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+// POST /api/auth/email/verify-magic-link - Consume a sign-in link
+// Called by the hosted /auth/magic-link page the email points to. The email never links
+// here directly: mail scanners prefetch GET links and would burn the single-use token.
+// Answers with the app URL carrying a one-time insforge_code instead of a session, so a
+// link opened in another browser signs nobody in.
+router.post(
+  '/email/verify-magic-link',
+  verifyOTPLimiter,
+  async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const validationResult = verifyMagicLinkRequestSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        throw new AppError(
+          validationResult.error.issues.map((e) => `${e.path.join('.')}: ${e.message}`).join(', '),
+          400,
+          ERROR_CODES.INVALID_INPUT
+        );
+      }
+
+      const { userId, redirectTo, codeChallenge } = await authService.signInWithMagicLink(
+        validationResult.data.token
+      );
+      const code = OAuthPKCEService.getInstance().createCode({
+        userId,
+        codeChallenge,
+        provider: 'email',
+      });
+
+      const response: AuthRedirectResponse = {
+        redirectTo: buildRedirectUrl(redirectTo, { insforge_code: code }),
+      };
+      successResponse(res, response);
     } catch (error) {
       next(error);
     }

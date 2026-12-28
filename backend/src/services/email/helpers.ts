@@ -1,4 +1,4 @@
-import type { PoolClient } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { EncryptionManager } from '@/infra/security/encryption.manager.js';
 import { AppError } from '@/utils/errors.js';
 import { NEXT_ACTIONS } from '@/utils/next-actions.js';
@@ -12,7 +12,7 @@ export async function lockEmailProviderConfiguration(client: PoolClient): Promis
   await client.query('SELECT pg_advisory_xact_lock($1)', [EMAIL_PROVIDER_CONFIGURATION_LOCK_ID]);
 }
 
-export async function hasAvailableEmailProvider(client: PoolClient): Promise<boolean> {
+export async function hasAvailableEmailProvider(client: Pool | PoolClient): Promise<boolean> {
   if (isCloudEnvironment()) {
     return true;
   }

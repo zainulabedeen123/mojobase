@@ -24,7 +24,7 @@ import {
   type ListOAuthConfigsResponse,
   oAuthProvidersSchema,
 } from '@insforge/shared-schemas';
-import { isCloudEnvironment } from '@/utils/environment.js';
+import { getSharedOAuthProviders, isCloudEnvironment } from '@/utils/environment.js';
 
 const router = Router();
 const authService = AuthService.getInstance();
@@ -33,6 +33,9 @@ const oAuthConfigService = OAuthConfigService.getInstance();
 const oAuthPKCEService = OAuthPKCEService.getInstance();
 const sharedOAuthService = SharedOAuthService.getInstance();
 const auditService = AuditService.getInstance();
+
+const isSharedKeyAvailable = (provider: string): boolean =>
+  getSharedOAuthProviders().some((shared) => shared === provider);
 
 // Helper function to validate JWT_SECRET
 const validateJwtSecret = (): string => {
@@ -55,6 +58,7 @@ router.get('/configs', verifyAdmin, async (req: AuthRequest, res: Response, next
     const response: ListOAuthConfigsResponse = {
       data: configs,
       count: configs.length,
+      sharedKeyProviders: getSharedOAuthProviders(),
     };
     successResponse(res, response);
   } catch (error) {
@@ -113,7 +117,7 @@ router.post(
       const input = validationResult.data;
 
       // Check if using shared keys when not allowed
-      if (input.useSharedKey && !isCloudEnvironment()) {
+      if (input.useSharedKey && !isSharedKeyAvailable(input.provider)) {
         throw new AppError(
           'Shared OAuth keys are not enabled in this environment',
           400,
@@ -165,7 +169,7 @@ router.put(
       const input = validationResult.data;
 
       // Check if using shared keys when not allowed
-      if (input.useSharedKey && !isCloudEnvironment()) {
+      if (input.useSharedKey && !isSharedKeyAvailable(provider)) {
         throw new AppError(
           'Shared OAuth keys are not enabled in this environment',
           400,
@@ -269,7 +273,15 @@ router.get('/:provider', async (req: Request, res: Response, next: NextFunction)
     const validatedProvider = providerValidation.data;
     const redirectUri = redirect_uri;
 
-    if (!(await authConfigService.validateRedirectUrl(redirectUri))) {
+    // A platform console switches shared Google on without the owner's involvement, so a
+    // project with no allowlist yet must not send sign-ins to arbitrary URLs.
+    const oauthConfig = isCloudEnvironment()
+      ? null
+      : await oAuthConfigService.getConfigByProvider(validatedProvider);
+    const isAllowed = oauthConfig?.useSharedKey
+      ? await authConfigService.validateHostedRedirectUrl(redirectUri)
+      : await authConfigService.validateRedirectUrl(redirectUri);
+    if (!isAllowed) {
       throw new AppError(
         `${redirectUri} is not in the allowed redirect URLs`,
         400,

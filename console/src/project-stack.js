@@ -168,6 +168,11 @@ export function composeFile(ref, port, secrets) {
           PROJECT_ID: ref,
           CLOUD_API_HOST: config.consoleInternalUrl,
           INSFORGE_DEPLOYMENT_METHOD: 'mojobase-console',
+          // Sign-in providers the console brokers with its own OAuth client. Left out when
+          // there are none, so existing stacks don't restart for nothing.
+          ...(config.googleSignIn.clientId && config.googleSignIn.clientSecret
+            ? { SHARED_OAUTH_PROVIDERS: 'google' }
+            : {}),
         },
         volumes: ['storage:/insforge-storage', 'logs:/insforge-logs'],
         mem_limit: config.mem.app,

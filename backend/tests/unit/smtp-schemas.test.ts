@@ -248,6 +248,12 @@ describe('SMTP in admin/public metadata response', () => {
     resetPasswordMethod: 'code' as const,
     allowedRedirectUrls: [],
     disableSignup: false,
+    passwordSignInEnabled: true,
+    emailCodeSignInEnabled: true,
+    magicLinkSignInEnabled: true,
+    appName: null,
+    appLogoUrl: null,
+    brandColor: null,
   };
 
   it('admin response includes smtpConfig with hasPassword', () => {
@@ -293,7 +299,10 @@ describe('SMTP in admin/public metadata response', () => {
   });
 
   it('public response omits smtpConfig (admin-only — host can leak internal infra)', () => {
-    const publicShape: Record<string, unknown> = { ...baseAdminResponse };
+    const publicShape: Record<string, unknown> = {
+      ...baseAdminResponse,
+      emailDeliveryAvailable: true,
+    };
     delete publicShape.smtpConfig;
     delete publicShape.allowedRedirectUrls;
     const result = getPublicAuthConfigResponseSchema.safeParse(publicShape);
@@ -308,7 +317,10 @@ describe('SMTP in admin/public metadata response', () => {
     // Belt-and-suspenders: even if a future code change accidentally sends
     // smtpConfig through the public route, zod's default strip behavior drops
     // it from the parsed output.
-    const result = getPublicAuthConfigResponseSchema.safeParse(baseAdminResponse);
+    const result = getPublicAuthConfigResponseSchema.safeParse({
+      ...baseAdminResponse,
+      emailDeliveryAvailable: true,
+    });
     expect(result.success).toBe(true);
     if (result.success) {
       expect('smtpConfig' in result.data).toBe(false);

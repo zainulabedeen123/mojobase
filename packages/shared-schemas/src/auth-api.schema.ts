@@ -119,6 +119,48 @@ export const sendOTPRequestSchema = z.object({
 });
 
 /**
+ * PKCE challenge (RFC 7636): base64url(SHA-256(code_verifier)), always 43 characters.
+ */
+const codeChallengeSchema = z
+  .string()
+  .regex(/^[A-Za-z0-9_-]{43}$/, 'codeChallenge must be a base64url encoded SHA-256 hash');
+
+/**
+ * POST /api/auth/email/send-magic-link - Email a one-click sign-in link
+ *
+ * Following the link redirects to `redirectTo` with a one-time `insforge_code`, which
+ * only the holder of the matching PKCE verifier can exchange for a session.
+ */
+export const sendMagicLinkRequestSchema = z.object({
+  email: emailSchema,
+  redirectTo: z.string().url(),
+  codeChallenge: codeChallengeSchema,
+});
+
+/**
+ * POST /api/auth/email/verify-magic-link - Consume a sign-in link
+ */
+export const verifyMagicLinkRequestSchema = z.object({
+  token: z.string().regex(/^[a-fA-F0-9]{64}$/, 'token must be a 64-character hexadecimal token'),
+});
+
+/**
+ * POST /api/auth/hosted/complete - Hand a session from the hosted pages to the app
+ */
+export const completeHostedSignInRequestSchema = z.object({
+  refreshToken: z.string().min(1, 'refreshToken is required'),
+  redirectTo: z.string().url(),
+  codeChallenge: codeChallengeSchema,
+});
+
+/**
+ * Response of the two endpoints above: where to send the browser next.
+ */
+export const authRedirectResponseSchema = z.object({
+  redirectTo: z.string(),
+});
+
+/**
  * POST /api/auth/admin/sessions - Create admin session
  */
 export const createAdminSessionRequestSchema = z.object({
@@ -413,6 +455,8 @@ export const oAuthCodeExchangeRequestSchema = z.object({
 export const listOAuthConfigsResponseSchema = z.object({
   data: z.array(oAuthConfigSchema),
   count: z.number(),
+  // Providers this server can offer without the project owner's own OAuth client.
+  sharedKeyProviders: z.array(oAuthProvidersSchema).optional(),
 });
 
 // ============================================================================
@@ -475,10 +519,15 @@ export const authConfigAdminResponseSchema = z.object({
  * (e.g. internal corp mail server), so the entire smtpConfig slice is
  * admin-only.
  */
-export const getPublicAuthConfigResponseSchema = authConfigAdminResponseSchema.omit({
-  allowedRedirectUrls: true,
-  smtpConfig: true,
-});
+export const getPublicAuthConfigResponseSchema = authConfigAdminResponseSchema
+  .omit({
+    allowedRedirectUrls: true,
+    smtpConfig: true,
+  })
+  .extend({
+    // False when no email provider is configured: codes and links can't be delivered.
+    emailDeliveryAvailable: z.boolean(),
+  });
 
 // ============================================================================
 // SMTP Configuration schemas
@@ -587,6 +636,10 @@ export type CreateSessionRequest =
   | OTPSessionRequest;
 export type IdTokenSignInRequest = z.infer<typeof idTokenSignInRequestSchema>;
 export type SendOTPRequest = z.infer<typeof sendOTPRequestSchema>;
+export type SendMagicLinkRequest = z.infer<typeof sendMagicLinkRequestSchema>;
+export type VerifyMagicLinkRequest = z.infer<typeof verifyMagicLinkRequestSchema>;
+export type CompleteHostedSignInRequest = z.infer<typeof completeHostedSignInRequestSchema>;
+export type AuthRedirectResponse = z.infer<typeof authRedirectResponseSchema>;
 export type CreateAdminSessionRequest = z.infer<typeof createAdminSessionRequestSchema>;
 export type RefreshSessionRequest = z.infer<typeof refreshSessionRequestSchema>;
 export type ListUsersRequest = z.infer<typeof listUsersRequestSchema>;

@@ -73,6 +73,20 @@ All requests run as that user (RLS applies). The token is used as-is — the SDK
 
 ### Authentication
 
+The quickest way to add sign-in is the project's hosted page. It offers every method switched on in the dashboard (Google, password, emailed code, emailed link), and new users can sign up there too:
+
+```javascript
+// Anywhere in your app, e.g. on a "Sign in" button:
+await mojobase.auth.redirectToSignIn({ redirectTo: 'https://myapp.com/dashboard' });
+
+// On the page they come back to, the SDK has completed the sign-in:
+const { data } = await mojobase.auth.getCurrentUser();
+```
+
+`redirectTo` must be one of the project's allowed redirect URLs (Authentication > Settings in the dashboard); `localhost` always works.
+
+To build your own forms instead:
+
 ```javascript
 // Sign up a new user
 const { data, error } = await mojobase.auth.signUp({
@@ -86,6 +100,16 @@ const { data, error } = await mojobase.auth.signUp({
 const { data, error } = await mojobase.auth.signInWithPassword({
   email: 'user@example.com',
   password: 'securePassword123',
+});
+
+// Sign in with a one-time code sent by email
+await mojobase.auth.signInWithOtp({ email: 'user@example.com' });
+await mojobase.auth.verifyOtp({ email: 'user@example.com', otp: '123456' });
+
+// Sign in with a link sent by email (open it in the same browser)
+await mojobase.auth.signInWithMagicLink({
+  email: 'user@example.com',
+  redirectTo: 'http://localhost:3000/dashboard',
 });
 
 // OAuth authentication (built-in or custom provider key)

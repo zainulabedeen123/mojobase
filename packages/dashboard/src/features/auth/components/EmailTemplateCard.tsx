@@ -50,6 +50,12 @@ export function EmailTemplateCard({
           defaultValue: 'Sent when a user requests a 6-digit code to sign in.',
         }),
       },
+      'sign-in-link': {
+        title: t('auth.signInLinkTitle', { defaultValue: 'Sign-In Link' }),
+        description: t('auth.signInLinkDescription', {
+          defaultValue: 'Sent when a user requests a link to sign in.',
+        }),
+      },
       'reset-password-code': {
         title: t('auth.resetPasswordCodeTitle', { defaultValue: 'Password Reset (Code)' }),
         description: t('auth.resetPasswordCodeDescription', {
@@ -108,6 +114,15 @@ export function EmailTemplateCard({
             defaultValue: '6-digit sign-in code',
           }),
           sample: '583104',
+        },
+        emailVariable,
+        nameVariable,
+      ],
+      'sign-in-link': [
+        {
+          name: '{{ link }}',
+          description: t('auth.varSignInUrl', { defaultValue: 'Sign-in URL' }),
+          sample: 'https://yourapp.com/auth/magic-link?token=abc123',
         },
         emailVariable,
         nameVariable,

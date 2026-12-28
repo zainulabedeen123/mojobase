@@ -33,6 +33,11 @@ export default defineConfig({
         target: BACKEND_URL,
         changeOrigin: true,
       },
+      // Hosted sign-in pages
+      '/auth': {
+        target: BACKEND_URL,
+        changeOrigin: true,
+      },
       '/functions': {
         target: BACKEND_URL,
         changeOrigin: true,

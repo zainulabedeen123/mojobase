@@ -5,6 +5,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import { config, certDir } from './config.js';
 import { projects } from './store.js';
+import { googleSignInConfigured } from './google-signin.js';
 import {
   composeFile,
   composeProject,
@@ -121,6 +122,7 @@ export function provision(ref) {
       await waitForApp(ref);
       await psql(postgresContainer(ref), connectionRoleSql(p.secrets));
       await configureProjectEmail(ref, p);
+      await enableGoogleSignIn(ref, p);
       projects.setStatus(ref, 'ready');
       log(ref, 'project ready');
     } catch (e) {
@@ -173,6 +175,25 @@ async function configureProjectEmail(ref, p) {
   });
   if (!res.ok)
     throw new Error(`Email setup failed: HTTP ${res.status} ${(await res.text()).slice(0, 200)}`);
+}
+
+// Switch on Google sign-in (through the platform's OAuth client) for a new project.
+// Not essential: on failure the owner can still add it in the project dashboard.
+async function enableGoogleSignIn(ref, p) {
+  if (!googleSignInConfigured()) return;
+  try {
+    const res = await fetch(`http://${appContainer(ref)}:7130/api/auth/oauth/configs`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${p.secrets.apiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ provider: 'google', useSharedKey: true }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    // 409: already configured, e.g. when provisioning is retried.
+    if (!res.ok && res.status !== 409)
+      throw new Error(`HTTP ${res.status} ${(await res.text()).slice(0, 200)}`);
+  } catch (e) {
+    log(ref, 'Google sign-in setup failed', { error: e.message });
+  }
 }
 
 // ------------------------------------------------------------------ backups

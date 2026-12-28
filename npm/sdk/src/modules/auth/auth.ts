@@ -68,6 +68,24 @@ export type PasswordSessionRequest = Exclude<CreateSessionRequest, { method: 'ot
 /** Payload for {@link Auth.verifyOtp}: the email OTP session variant without the discriminator. */
 export type VerifyOtpRequest = Omit<Extract<CreateSessionRequest, { method: 'otp' }>, 'method'>;
 
+/** Options for {@link Auth.redirectToSignIn} and {@link Auth.redirectToSignUp}. */
+export interface HostedAuthOptions {
+  /**
+   * URL to return to once signed in; it must be one of the project's allowed redirect
+   * URLs (localhost always works). Defaults to the current page.
+   */
+  redirectTo?: string;
+  /** Return the URL instead of navigating to it. */
+  skipBrowserRedirect?: boolean;
+}
+
+/** Payload for {@link Auth.signInWithMagicLink}. */
+export interface MagicLinkRequest {
+  email: string;
+  /** URL the emailed link returns to; same rules as {@link HostedAuthOptions.redirectTo}. */
+  redirectTo?: string;
+}
+
 export class Auth {
   private authCallbackHandled: Promise<void>;
 
@@ -258,6 +276,102 @@ export class Auth {
     }
   }
 
+  /**
+   * Email a link that signs the user in with one click.
+   *
+   * The link returns to `redirectTo`, where the SDK completes the sign-in on its own. It
+   * only works in the browser that asked for it. The response is the same whether or not
+   * an account exists. Server-side callers must keep `codeVerifier` and pass it to
+   * {@link Auth.exchangeOAuthCode}.
+   */
+  async signInWithMagicLink(request: MagicLinkRequest): Promise<{
+    data: { success: boolean; message: string; codeVerifier: string } | null;
+    error: InsForgeError | null;
+  }> {
+    try {
+      const redirectTo = this.resolveRedirectTo(request.redirectTo);
+      const { codeVerifier, codeChallenge } = await this.startCrossTabPkce();
+      const response = await this.http.post<{ success: boolean; message: string }>(
+        '/api/auth/email/send-magic-link',
+        { email: request.email, redirectTo, codeChallenge },
+        { skipAuthRefresh: true }
+      );
+      return { data: { ...response, codeVerifier }, error: null };
+    } catch (error) {
+      return wrapError(error, 'An unexpected error occurred while sending the sign-in link');
+    }
+  }
+
+  // ============================================================================
+  // Hosted Sign-In Pages
+  // ============================================================================
+
+  /**
+   * Send the user to the project's hosted sign-in page, which offers every sign-in method
+   * switched on in the dashboard. They come back to `redirectTo` signed in: the SDK
+   * completes the sign-in when it initializes there.
+   */
+  async redirectToSignIn(options?: HostedAuthOptions): Promise<{
+    data: { url?: string; codeVerifier?: string };
+    error: InsForgeError | null;
+  }> {
+    return this.openHostedPage('/auth/sign-in', options);
+  }
+
+  /** Same as {@link Auth.redirectToSignIn}, starting on the sign-up page. */
+  async redirectToSignUp(options?: HostedAuthOptions): Promise<{
+    data: { url?: string; codeVerifier?: string };
+    error: InsForgeError | null;
+  }> {
+    return this.openHostedPage('/auth/sign-up', options);
+  }
+
+  private async openHostedPage(
+    path: '/auth/sign-in' | '/auth/sign-up',
+    options: HostedAuthOptions = {}
+  ): Promise<{ data: { url?: string; codeVerifier?: string }; error: InsForgeError | null }> {
+    try {
+      const redirectTo = this.resolveRedirectTo(options.redirectTo);
+      const { codeVerifier, codeChallenge } = await this.startCrossTabPkce();
+
+      const url = new URL(path, this.http.baseUrl);
+      url.searchParams.set('redirect_uri', redirectTo);
+      url.searchParams.set('code_challenge', codeChallenge);
+
+      if (!this.isServerMode() && typeof window !== 'undefined' && !options.skipBrowserRedirect) {
+        window.location.href = url.toString();
+        return { data: {}, error: null };
+      }
+      return { data: { url: url.toString(), codeVerifier }, error: null };
+    } catch (error) {
+      const wrapped = wrapError(error, 'An unexpected error occurred while opening sign-in');
+      return { data: {}, error: wrapped.error };
+    }
+  }
+
+  private resolveRedirectTo(redirectTo?: string): string {
+    if (redirectTo) {
+      return redirectTo;
+    }
+    if (!this.isServerMode() && typeof window !== 'undefined') {
+      return window.location.href;
+    }
+    throw new InsForgeError(
+      'redirectTo is required outside the browser',
+      400,
+      ERROR_CODES.INVALID_INPUT
+    );
+  }
+
+  private async startCrossTabPkce(): Promise<{ codeVerifier: string; codeChallenge: string }> {
+    const codeVerifier = await generateCodeVerifier();
+    const codeChallenge = await generateCodeChallenge(codeVerifier);
+    if (!this.isServerMode()) {
+      storePkceVerifier(codeVerifier, { acrossTabs: true });
+    }
+    return { codeVerifier, codeChallenge };
+  }
+
   async signOut(): Promise<{ error: InsForgeError | null }> {
     try {
       // Try backend logout first
@@ -416,7 +530,7 @@ export class Auth {
         return {
           data: null,
           error: new InsForgeError(
-            'PKCE code verifier not found. Ensure signInWithOAuth was called in the same browser session.',
+            'PKCE code verifier not found. Ensure the sign-in was started in this browser.',
             400,
             'PKCE_VERIFIER_MISSING'
           ),

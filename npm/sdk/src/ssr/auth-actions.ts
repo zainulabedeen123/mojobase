@@ -51,6 +51,12 @@ export interface AuthActions {
   verifyEmail: SafeAuthAction<InsForgeClient['auth']['verifyEmail']>;
   signInWithOtp: InsForgeClient['auth']['signInWithOtp'];
   verifyOtp: SafeAuthAction<InsForgeClient['auth']['verifyOtp']>;
+  /** Keep the returned `codeVerifier` (e.g. in an httpOnly cookie) for `exchangeOAuthCode`. */
+  signInWithMagicLink: InsForgeClient['auth']['signInWithMagicLink'];
+  /** Returns the hosted page's `url` to redirect to, and the `codeVerifier` to keep. */
+  redirectToSignIn: InsForgeClient['auth']['redirectToSignIn'];
+  /** Same as `redirectToSignIn`, starting on the sign-up page. */
+  redirectToSignUp: InsForgeClient['auth']['redirectToSignUp'];
   signOut: InsForgeClient['auth']['signOut'];
 }
 
@@ -170,6 +176,18 @@ export function createAuthActions(options: CreateAuthActionsOptions = {}): AuthA
       const result = await createClient().auth.verifyOtp(request);
       persistSessionCookies(writeCookies, result.data, cookieSettings);
       return toSafeAuthResult<InsForgeClient['auth']['verifyOtp']>(result);
+    },
+
+    signInWithMagicLink: async (request) => {
+      return createClient().auth.signInWithMagicLink(request);
+    },
+
+    redirectToSignIn: async (options) => {
+      return createClient().auth.redirectToSignIn(options);
+    },
+
+    redirectToSignUp: async (options) => {
+      return createClient().auth.redirectToSignUp(options);
     },
 
     signOut: async () => {

@@ -129,6 +129,7 @@ export function useOAuthConfig(selectedProvider?: OAuthProvidersSchema | null) {
     // State
     configs: configs?.data ?? [],
     configsCount: configs?.count ?? 0,
+    sharedKeyProviders: configs?.sharedKeyProviders ?? [],
     providerConfig,
 
     // Loading states

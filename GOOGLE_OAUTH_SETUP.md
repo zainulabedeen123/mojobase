@@ -1,5 +1,9 @@
 # Google OAuth Login Setup Guide
 
+> Running the Mojobase platform? One Google client can serve every project: see
+> [Google sign-in](deploy/platform/README.md#google-sign-in). This page covers a single
+> self-hosted instance.
+
 ## Overview
 
 This project has integrated Google OAuth login functionality, supporting user authentication through Google accounts.
