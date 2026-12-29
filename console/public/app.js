@@ -233,7 +233,7 @@ function authScreen(title, subtitle, ...children) {
       h('h1', {}, title),
       subtitle && h('p', { class: 'auth-sub' }, subtitle),
       ...children),
-    h('p', { class: 'auth-foot' }, 'Free while in preview · ', h('a', { href: '/docs' }, 'Docs'), ' · ', h('a', { href: 'https://github.com/zainulabedeen123/mojobase', target: '_blank', rel: 'noopener' }, 'GitHub')));
+    h('p', { class: 'auth-foot' }, 'Free while in preview · ', h('a', { href: '/docs' }, 'Docs'), ' · ', h('a', { href: '/privacy' }, 'Privacy'), ' · ', h('a', { href: 'https://github.com/zainulabedeen123/mojobase', target: '_blank', rel: 'noopener' }, 'GitHub')));
 }
 
 function authPage(mode) {

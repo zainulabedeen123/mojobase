@@ -74,7 +74,7 @@ export function renderHostedAuthPage(data: HostedAuthPageData, nonce: string): s
 ${logo}
 <div id="app" aria-live="polite"><noscript>Turn on JavaScript to sign in.</noscript></div>
 </main>
-<p class="footer">Secured by <a href="https://mojobase.dev" rel="noreferrer">Mojobase</a></p>
+<p class="footer">Secured by <a href="https://mojobase.dev" rel="noreferrer">Mojobase</a> · <a href="https://mojobase.dev/privacy" target="_blank" rel="noopener noreferrer">Privacy policy</a></p>
 <script type="application/json" id="page-data">${serializeForScript(data)}</script>
 <script src="/auth/assets/hosted-auth.js" defer></script>
 </body>

@@ -75,8 +75,14 @@ before(async () => {
   }
   throw new Error('server did not start');
 });
-after(() => {
-  server.kill();
+after(async () => {
+  // Let SQLite release its files before removing the temporary directory on Windows.
+  if (server.exitCode === null && server.signalCode === null) {
+    await new Promise((resolve) => {
+      server.once('exit', resolve);
+      server.kill();
+    });
+  }
   fs.rmSync(tmp, { recursive: true, force: true });
 });
 
@@ -479,4 +485,17 @@ test('home page: landing page when signed out, app when signed in', async () => 
   const app = await (await fetch(BASE + '/', { headers: { Cookie: cookie } })).text();
   assert.match(app, /src="\/app\.js\?v=/);
   assert.doesNotMatch(app, /landing\.css/);
+});
+
+test('privacy policy is public and linked from the signed-out homepage', async () => {
+  const home = await (await fetch(BASE + '/')).text();
+  assert.ok(home.includes('href="/privacy"'));
+  const policy = await fetch(BASE + '/privacy', { redirect: 'manual' });
+  assert.equal(policy.status, 200);
+  assert.equal(policy.headers.get('cache-control'), 'no-cache');
+  const html = await policy.text();
+  assert.ok(html.includes('<h1>Privacy policy</h1>'));
+  assert.ok(html.includes('When you sign in with Google'));
+  assert.ok(html.includes('mailto:'));
+  assert.equal((await fetch(BASE + '/privacy.css')).headers.get('content-type').split(';')[0], 'text/css');
 });

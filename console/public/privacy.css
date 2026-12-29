@@ -1,0 +1,10 @@
+.privacy {
+  max-width: 46rem;
+  margin: 0 auto;
+  padding: clamp(2rem, 7vw, 5rem) 1.5rem;
+  overflow-wrap: anywhere;
+}
+.privacy h1 { margin: 3rem 0 1rem; font-size: clamp(2rem, 6vw, 3rem); letter-spacing: -0.04em; }
+.privacy h2 { margin: 2.5rem 0 0.75rem; font-size: 1.35rem; letter-spacing: -0.02em; }
+.privacy p { margin: 0.85rem 0; color: #c9c9d5; line-height: 1.7; }
+.privacy p a { color: #c4b5fd; text-decoration: underline; text-underline-offset: 3px; }
