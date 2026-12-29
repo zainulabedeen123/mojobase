@@ -39,12 +39,10 @@ const save = (next: unknown) =>
 
 beforeEach(() => {
   vi.stubEnv('API_BASE_URL', origin);
-  pool.query
-    .mockReset()
-    .mockResolvedValue({
-      rows: [{ mobile_links: null, allowedRedirectUrls: ['https://example.org/home'] }],
-      rowCount: 1,
-    });
+  pool.query.mockReset().mockResolvedValue({
+    rows: [{ mobile_links: null, allowedRedirectUrls: ['https://example.org/home'] }],
+    rowCount: 1,
+  });
 });
 afterEach(() => {
   vi.unstubAllEnvs();
