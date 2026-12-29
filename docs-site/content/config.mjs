@@ -36,6 +36,7 @@ export const EXCLUDED = {
 
 // Pages written for Mojobase (content/pages/<slug>.mdx) replace or add to upstream.
 export const OVERRIDES = [
+  'core-concepts/authentication/social-login',
   'introduction',
   'products',
   'quickstart',
@@ -48,6 +49,7 @@ export const OVERRIDES = [
 
 // Pages to insert into the nav: [afterSlug, newSlug]
 export const NAV_INSERT = [
+  ['core-concepts/authentication/overview', 'core-concepts/authentication/social-login'],
   ['core-concepts/database/overview', 'core-concepts/database/connection-string'],
 ];
 
@@ -190,6 +192,10 @@ export const PATCHES = {
     ],
   ],
   'core-concepts/authentication/overview': [
+    [
+      '### OAuth providers',
+      '### OAuth providers\n\n[Add Google sign-in to your app](/core-concepts/authentication/social-login) with the hosted page or a custom button. Try the working Node.js demo, then integrate with the SDK or HTTP.',
+    ],
     [
       /<Note>\n  \*\*Self-hosting\?\*\* Sending these emails[\s\S]*?<\/Note>/,
       '<Note>\n  **Email delivery:** verification, password-reset, magic-link and one-time-code emails work out of the box, sent from `no-reply@mojobase.dev` with your project name. Use [Custom SMTP](/core-concepts/messaging/custom-smtp) to send from your own domain.\n</Note>',

@@ -23,6 +23,10 @@ tooling work against a Mojobase instance unchanged.
 - **Edge functions** — Deno runtime
 - **Realtime, AI gateway, payments, scheduled jobs** and an admin dashboard
 
+## Add Google sign-in to your app
+
+Read the [social login guide](docs-site/content/pages/core-concepts/authentication/social-login.mdx) for hosted sign-in, a custom Google button, redirect settings, PKCE and session handling. Try the [local demo](examples/oauth) with only a project URL and Node.js. To configure shared Google credentials for your own platform, see [Google sign-in for operators](deploy/platform/README.md#google-sign-in).
+
 ## Self-host with Docker
 
 ```bash

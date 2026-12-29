@@ -1,0 +1,276 @@
+---
+title: "Add Google sign-in to your app"
+sidebarTitle: "Social login with Google"
+description: "Run a working example, configure redirects, use the hosted page or a Google button, and verify sessions with the SDK or HTTP."
+---
+
+A user clicks **Continue with Google**, chooses an account, and returns to your app. Your project receives a Mojobase user ID and session. Use that ID for the user's data, even if they later change their email.
+
+This guide uses the shared Google client on **mojobase.dev**. You can ship this flow without a Google Cloud account. Google shows the platform domain during consent. If your product needs its own OAuth branding, see [Use your own Google client](#use-your-own-google-client).
+
+| What you want | Where to start |
+| --- | --- |
+| Try it locally without installing packages | [Run the demo](#run-the-demo) |
+| Offer Google alongside your other login methods | [Hosted sign-in](#hosted-sign-in) |
+| Put a Google button on your own screen | [Direct Google button](#direct-google-button) |
+| Use a server framework, a mobile app or another language | [Implement the HTTP flow](#implement-the-http-flow) |
+| Diagnose a failed login | [Troubleshooting](#troubleshooting) |
+
+## Enable Google for your project
+
+1. In the [Mojobase console](https://mojobase.dev), open your project. Under **Connect**, copy the **Project URL**. It looks like `https://your-project.mojobase.dev`. The browser SDK also needs the **Anon key** (`anon_...`).
+2. Open **Authentication → Auth Methods**. New projects on the hosted platform normally have Google enabled. On an existing project, choose **Add Auth → Google**, leave **Shared Keys** on and click **Add Provider**. If Google already uses your own credentials, keep them unless you intend to switch clients.
+3. Visit `https://your-project.mojobase.dev/api/auth/public-config` using your actual project URL. Check that `oAuthProviders` includes `google`. A provider can be available on the platform without being enabled in your project.
+4. Under **Authentication → Auth Settings → Allowed Redirect URLs**, add the exact public page where your app finishes login. Save the settings. For the examples below, add `https://app.example.com/auth/callback` after replacing the hostname with yours.
+
+<Warning>
+  Your app only needs the project URL and, for the SDK, the public anon key. Keep the admin API key, database password, JWT secret and Google client secret out of browser bundles, public environment variables and mobile binaries.
+</Warning>
+
+### Which URL goes where?
+
+| URL | Who uses it |
+| --- | --- |
+| `https://your-project.mojobase.dev` | Your SDK's `baseUrl` and the host for project API requests. |
+| `https://app.example.com/auth/callback` | Your app's return page. Set this in the project allowlist and pass the same value as `redirectTo`. |
+| `https://mojobase.dev/api/auth/google/callback` | Google sends the shared client's response here. Mojobase manages it. You do not implement this route. |
+| `https://your-project.mojobase.dev/api/auth/oauth/google/callback` | Google redirects here only when the project uses its own Google client. Copy the value displayed by the dashboard. |
+
+For local development, hosted sign-in and shared Google accept loopback addresses such as `http://127.0.0.1:4317/callback`. In production, use HTTPS and explicitly list the return pages for staging and production. An empty allowlist blocks external returns for these flows. Avoid broad wildcards and redirects built from user input. Serve the callback without a login guard and preserve its query string through any proxy or SPA rewrite.
+
+## Run the demo
+
+Use Node.js 22 or newer and a test project. A successful Google sign-in can create a real user in that project's **Authentication → Users**. The [example folder](https://github.com/zainulabedeen123/mojobase/tree/main/examples/oauth) contains the server, page and tests. It needs no npm packages.
+
+```bash
+git clone https://github.com/zainulabedeen123/mojobase.git
+cd mojobase/examples/oauth
+node server.mjs https://your-project.mojobase.dev
+```
+
+1. Replace the sample URL in the last command with your Project URL. Open `http://127.0.0.1:4317/` in your browser. Opening the HTML file directly skips the server that handles the callback.
+2. Choose **Open hosted sign-in**, then **Continue with Google**. Select an account and review the requested name, email and profile picture access.
+3. The demo returns to `/` and displays your verified project user ID. Refresh the page. The same ID should appear.
+4. Click **Sign out of this demo**. Use **Continue with Google** on the demo home page to try the direct flow. Use the same Google account and compare the user ID. Your project should have one user for this identity.
+5. Stop the demo with Ctrl+C. This clears the in-memory sessions. The test user's project record remains until you remove it.
+
+The demo binds to the local machine. A ten-minute HTTP-only cookie identifies a short-lived record in memory. The server discards the refresh token, so a new login is expected after expiry or a restart. Signing out clears the demo session and leaves your Google account signed in. For production, follow the session guidance below.
+
+## Browser SDK setup
+
+Use this path for React, Vue, Svelte or a JavaScript app with a bundler. If your app already has `@mojobase/sdk` with `redirectToSignIn`, skip the build. Otherwise build the package from [SDK source](https://github.com/zainulabedeen123/mojobase/tree/main/npm/sdk) in the cloned repository. This path works independently of public npm package availability.
+
+```bash
+# From the repository root
+cd npm/sdk
+npm install
+npm run build
+npm pack
+```
+
+From your **app** directory, install the archive. Use the filename printed by `npm pack`. For example, with a sibling checkout and SDK version 1.1.0, run `npm install ../mojobase/npm/sdk/mojobase-sdk-1.1.0.tgz`. Make the same archive available to your CI builder if it installs from a local path.
+
+Create one client per browser app. The following Vite example uses two public values in `.env.local`. Restart your development server after setting them.
+
+```text
+VITE_MOJOBASE_URL=https://your-project.mojobase.dev
+VITE_MOJOBASE_ANON_KEY=anon_replace_me
+```
+
+```javascript
+// src/auth.js — import this module on the login and callback pages.
+import { createClient } from '@mojobase/sdk';
+
+export const client = createClient({
+  baseUrl: import.meta.env.VITE_MOJOBASE_URL,
+  anonKey: import.meta.env.VITE_MOJOBASE_ANON_KEY,
+});
+
+export const redirectTo = new URL('/auth/callback', window.location.origin).href;
+```
+
+Keep this module in the browser. In a server-rendered app, either load it in a client-only component or let the server own the full exchange. A browser and a server cannot independently finish the same login.
+
+### Hosted sign-in
+
+Use this if you want the project's branding, sign-up screen and enabled providers in one place. Connect the function to a button click. The hosted page displays the methods enabled for your project.
+
+```javascript
+import { client, redirectTo } from './auth.js';
+
+export async function openLogin() {
+  const { error } = await client.auth.redirectToSignIn({ redirectTo });
+  if (error) throw error;
+}
+```
+
+### Direct Google button
+
+Use this when your app already has a login screen. The same callback page works for both choices.
+
+```javascript
+import { client, redirectTo } from './auth.js';
+
+export async function openGoogle() {
+  const { error } = await client.auth.signInWithOAuth('google', { redirectTo });
+  if (error) throw error;
+}
+```
+
+For example, import `openGoogle` from your login module into a React component. Disable repeated clicks while navigation starts. A second attempt in the same tab can replace the first attempt's verifier.
+
+```jsx
+import { useState } from 'react';
+import { openGoogle } from './login.js';
+
+export function GoogleButton() {
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  async function start() {
+    setBusy(true);
+    setMessage('');
+    try {
+      await openGoogle();
+    } catch {
+      setMessage('Could not start Google sign-in. Please try again.');
+      setBusy(false);
+    }
+  }
+  return <>
+    <button type="button" disabled={busy} onClick={start}>Continue with Google</button>
+    <p role="status">{message}</p>
+  </>;
+}
+```
+
+### Finish the browser callback
+
+Mount this logic once on `/auth/callback`. On initialization the SDK reads the one-time `insforge_code`, removes it from the address bar and exchanges it. `getCurrentUser()` waits for this step. The example captures the outcome **before** importing the client so that a cancelled attempt cannot be mistaken for success in a browser that already has a session.
+
+```javascript
+// Entry point for /auth/callback. Run before any other client initialization.
+async function finish() {
+  const params = new URLSearchParams(location.search);
+  const failed = params.has('error') || !params.has('insforge_code');
+  const { client } = await import('./auth.js');
+  const { data, error } = await client.auth.getCurrentUser();
+  if (failed || error || !data.user) {
+    location.replace('/login?retry=1');
+    return;
+  }
+  location.replace('/dashboard');
+}
+finish().catch(() => location.replace('/login?retry=1'));
+```
+
+Provide the `/login` and `/dashboard` routes in your app. On `retry=1`, show a retry button instead of automatically starting OAuth again. If the client is created at app startup, capture the query in your entry point before that import. Do not call `exchangeOAuthCode` a second time.
+
+### Restore a session and sign out
+
+```javascript
+import { client } from './auth.js';
+
+export async function currentUser() {
+  const { data, error } = await client.auth.getCurrentUser();
+  if (error) throw error;
+  return data.user; // null means no signed-in user
+}
+
+export async function logout() {
+  const { error } = await client.auth.signOut();
+  if (error) throw error;
+  location.replace('/login');
+}
+```
+
+Wait for session restoration before rendering private screens. Handle network failures separately from a signed-out state. Clear cached personal data on sign-out. Protect API requests on the server and apply [row-level security](/core-concepts/database/overview) to app tables. A hidden UI control does not restrict database access.
+
+## Implement the HTTP flow
+
+Use this route for server sessions, native apps or languages without a matching SDK. The [example server](https://github.com/zainulabedeen123/mojobase/blob/main/examples/oauth/server.mjs) implements both entry points. All API paths below are relative to the project URL.
+
+### 1. Bind a login attempt to the browser
+
+Generate a fresh [PKCE verifier and S256 challenge](https://www.rfc-editor.org/rfc/rfc7636) for each attempt. Save the verifier in a server session under a random, expiring ID. Bind the ID to the initiating browser with a host-only cookie using `HttpOnly`, `Secure`, `SameSite=Lax` and `Path=/` over HTTPS. Send only the challenge to the project.
+
+```javascript
+import { randomBytes, createHash } from 'node:crypto';
+
+const verifier = randomBytes(32).toString('base64url');
+const challenge = createHash('sha256').update(verifier).digest('base64url');
+const query = new URLSearchParams({
+  redirect_uri: 'https://app.example.com/auth/callback',
+  code_challenge: challenge,
+});
+```
+
+Reject callbacks without a matching session. Choose a fixed post-login destination or validate a small allowlist of local paths. For a native app, keep the verifier in app-controlled storage, use the system browser, and configure a verified HTTPS app link that returns to the app.
+
+### 2. Choose an entry point
+
+| Method | Request | What to do next |
+| --- | --- | --- |
+| Hosted | `GET /auth/sign-in?redirect_uri=…&code_challenge=…` | Navigate the browser to this page. |
+| Google only | `GET /api/auth/oauth/google?redirect_uri=…&code_challenge=…` | Read `authUrl` from the JSON response. Redirect the browser to that Google URL. |
+
+Serialize `query` with `query.toString()`. For direct Google, verify the returned origin is `https://accounts.google.com`. Keep the returned URL intact. The project and platform manage Google's state and nonce. A shared platform sign-in attempt expires after ten minutes.
+
+### 3. Exchange the returned code once
+
+At your callback, handle `error` first. On cancellation or missing state, show a clean retry page. On success, read `insforge_code` and atomically consume the matching verifier. The field name is literal. A Google authorization code cannot be used in its place.
+
+```javascript
+// Server only. Read the code from the callback and the verifier from the session.
+async function exchange(projectUrl, code, verifier) {
+  const response = await fetch(projectUrl + '/api/auth/oauth/exchange?client_type=server', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code, code_verifier: verifier }),
+    redirect: 'error',
+  });
+  if (!response.ok) throw new Error('Start a new sign-in attempt.');
+  const { user, accessToken, refreshToken } = await response.json();
+  return { user, accessToken, refreshToken };
+}
+```
+
+The project code is valid for five minutes and can be redeemed once. On timeout or a failed exchange, start again. Keep query strings, codes, cookies and tokens out of logs. Use `Cache-Control: no-store` and `Referrer-Policy: no-referrer` on the callback. Redirect to a clean URL after the exchange.
+
+### 4. Establish your app session
+
+Rotate the session ID after login. For a server app, store tokens in a protected session store and return only an opaque cookie. Use shared storage if requests can reach different replicas. Renew or end sessions on expiry, protect state-changing requests against CSRF, and invalidate the app session on logout. With the browser SDK, let it manage the web refresh cookie and CSRF token.
+
+To verify a token, call `GET /api/auth/sessions/current` with `Authorization: Bearer <accessToken>`. A successful response contains `user`. Use `user.id` for ownership checks. Never trust a role or user ID supplied by the browser. Shared Google requires a verified email and can link an existing account by that email. Test linking and disabled sign-ups in staging.
+
+## Use your own Google client
+
+Skip this section for Shared Keys. A custom client lets you control consent branding.
+
+1. Open **Authentication → Auth Methods → Google** and inspect the callback URL with **Shared Keys** off. Keep existing settings until the replacement is ready.
+2. In [Google Auth Platform](https://console.cloud.google.com/auth/overview), configure branding, support contact, audience, homepage and privacy policy. Request only `openid`, `email` and `profile` for basic sign-in.
+3. Create a **Web application** client. Register the exact project callback displayed by Mojobase as an authorized redirect URI, including scheme, host and path. See [Google's web server flow](https://developers.google.com/identity/protocols/oauth2/web-server).
+4. Enter the client ID and secret in the dashboard provider form and save. If Google's app is in testing, use an allowed test account. Review Google's production and verification requirements before launch.
+5. Retest with a new account and a returning account. Keep your app return URL under **Auth Settings**. Switching clients can change the consent prompt.
+
+For another built-in provider such as GitHub, configure its own OAuth app using the callback shown for that provider, then call `client.auth.signInWithOAuth('github', { redirectTo })`. Shared Google credentials cover Google only. The hosted page lists configured providers automatically. See the [authentication overview](/core-concepts/authentication/overview).
+
+## Troubleshooting
+
+| Symptom | Check and fix |
+| --- | --- |
+| Google is missing | Check the project URL and `oAuthProviders` in public config. Enable Google in that project. On a self-hosted platform, check shared Google with the operator. |
+| “This app is not allowed to sign you in” | Add the exact app callback under Allowed Redirect URLs. Check scheme, port, path and staging host. |
+| Google shows `redirect_uri_mismatch` | Compare Google's registered URI with the dashboard's project callback. For Shared Keys, report the project reference and time to the platform operator. |
+| Google displays mojobase.dev | This is expected for Shared Keys. Use a custom client for product-specific branding. |
+| Callback returns 404 or loops | Serve the callback directly, preserve the query and exempt it from login guards until SDK initialization finishes. |
+| Missing verifier, expired code or HTTP 400 | Use the same browser and origin, including the port. Avoid switching between `localhost` and `127.0.0.1`. Start again. Only one component should redeem the code. |
+| Reload loses the user | Check cookie restrictions and confirm the app uses the same project everywhere. For restrictive environments, use a first-party server session. |
+| Project rejects sign-up | Check whether new registrations are disabled or Google returned an unverified email. |
+| Session works but rows are missing | Review the authenticated role and row-level policies against `user.id`. Keep admin credentials off the client. |
+
+## Before you launch
+
+- Test first login, repeat login, cancellation, logout, reload and an unlisted return URL in staging.
+- Verify a second account cannot read the first account's data. Test a protected API request and a direct page reload.
+- Confirm every public callback uses HTTPS and your privacy notice explains the account details you receive and how users can request deletion.
+- When asking for help, share the project reference, route name, time and HTTP status. Remove credentials, callback queries and personal data from screenshots and logs.

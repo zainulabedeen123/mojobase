@@ -94,6 +94,8 @@ function readSource(slug) {
 }
 
 function splitFrontmatter(src) {
+  // Frontmatter and content patches use LF even on Windows checkouts.
+  src = src.replace(/\r\n/g, '\n');
   const m = /^---\n([\s\S]*?)\n---\n?/.exec(src);
   if (!m) return { fm: {}, body: src };
   return { fm: yaml.load(m[1]) || {}, body: src.slice(m[0].length) };
@@ -289,8 +291,10 @@ for (const page of pages) {
 
 // ------------------------------------------------------------------ chrome
 
-const css = fs.readFileSync(path.join(HERE, 'assets', 'docs.css'), 'utf8');
-const js = fs.readFileSync(path.join(HERE, 'assets', 'docs.js'), 'utf8');
+const readAsset = (file) =>
+  fs.readFileSync(path.join(HERE, 'assets', file), 'utf8').replace(/\r\n/g, '\n');
+const css = readAsset('docs.css');
+const js = readAsset('docs.js');
 const ver = crypto
   .createHash('sha1')
   .update(css + js)

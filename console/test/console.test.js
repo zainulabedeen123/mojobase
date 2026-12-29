@@ -460,7 +460,15 @@ test('documentation site is served under /docs', async () => {
   assert.match(await page.text(), /Quickstart/);
   assert.equal((await fetch(BASE + '/docs/quickstart/')).status, 200);
   assert.equal((await fetch(BASE + '/docs/assets/docs.css')).status, 200);
-  assert.equal((await fetch(BASE + '/docs/search-index.json')).status, 200);
+  const guide = '/docs/core-concepts/authentication/social-login';
+  const content = await (await fetch(BASE + guide)).text();
+  assert.match(content, /<h1>Add Google sign-in to your app<\/h1>/);
+  assert.ok(content.includes('insforge_code'));
+  assert.ok(content.includes('code_verifier'));
+  assert.ok(!content.includes('mojobase_code'));
+  const index = await fetch(BASE + '/docs/search-index.json');
+  assert.equal(index.status, 200);
+  assert.ok((await index.text()).includes('authentication/social-login'));
   // Unknown pages fall through to the app shell; nothing outside public/docs is reachable.
   const traversal = await fetch(BASE + '/docs/..%2f..%2fsrc%2fserver.js');
   assert.doesNotMatch(await traversal.text(), /express/);
@@ -497,5 +505,8 @@ test('privacy policy is public and linked from the signed-out homepage', async (
   assert.ok(html.includes('<h1>Privacy policy</h1>'));
   assert.ok(html.includes('When you sign in with Google'));
   assert.ok(html.includes('mailto:'));
-  assert.equal((await fetch(BASE + '/privacy.css')).headers.get('content-type').split(';')[0], 'text/css');
+  assert.equal(
+    (await fetch(BASE + '/privacy.css')).headers.get('content-type').split(';')[0],
+    'text/css'
+  );
 });
