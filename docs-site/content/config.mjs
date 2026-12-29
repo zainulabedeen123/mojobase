@@ -37,6 +37,7 @@ export const EXCLUDED = {
 // Pages written for Mojobase (content/pages/<slug>.mdx) replace or add to upstream.
 export const OVERRIDES = [
   'core-concepts/authentication/social-login',
+  'core-concepts/authentication/mobile-links',
   'introduction',
   'products',
   'quickstart',
@@ -50,6 +51,7 @@ export const OVERRIDES = [
 // Pages to insert into the nav: [afterSlug, newSlug]
 export const NAV_INSERT = [
   ['core-concepts/authentication/overview', 'core-concepts/authentication/social-login'],
+  ['core-concepts/authentication/overview', 'core-concepts/authentication/mobile-links'],
   ['core-concepts/database/overview', 'core-concepts/database/connection-string'],
 ];
 
@@ -194,7 +196,7 @@ export const PATCHES = {
   'core-concepts/authentication/overview': [
     [
       'Use InsForge Authentication',
-      '<Tip>\n  **[Social login with Google](/core-concepts/authentication/social-login)** — Enable Google, set your redirect URL and try a working demo. Choose the hosted sign-in page or add a Google button to your app.\n</Tip>\n\nUse InsForge Authentication',
+      '<Tip>\n  **[Social login with Google](/core-concepts/authentication/social-login)** — Enable Google, set your redirect URL and try a working demo. Choose the hosted sign-in page or add a Google button to your app. For native apps, [configure Android and iOS links](/core-concepts/authentication/mobile-links).\n</Tip>\n\nUse InsForge Authentication',
     ],
     [
       '### OAuth providers',

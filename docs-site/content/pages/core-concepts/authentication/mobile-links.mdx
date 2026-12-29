@@ -1,0 +1,140 @@
+---
+title: "Google sign-in on Android and iOS"
+sidebarTitle: "Android and iOS links"
+description: "Register a signed app, verify Android App Links or iOS Universal Links, then exchange a one-time code for a mobile session."
+---
+
+After a user chooses a Google account in the system browser, the operating system can open your installed app at an HTTPS address. Mojobase hosts both verification files and a fallback page on your project's domain. You don't need a company website or a separate callback deployment.
+
+This guide uses **browser-based Google sign-in with PKCE**. You still need to configure your signed app to receive links. You can use the existing shared Google client. Leave the Google Cloud redirect URI and existing web redirects unchanged.
+
+## 1. Register your app
+
+1. Open your project and go to **Authentication → Auth Methods**. Check that Google is enabled. If needed, follow [Enable Google](/core-concepts/authentication/social-login).
+2. Under **Mobile apps**, select **Configure mobile apps**. Choose Android or iOS. Enter a display name and the identifiers described below, then select **Register app**.
+3. Copy the callback URL and the platform configuration from the dashboard. Repeat for the second platform if you support both. One Android package and one iOS bundle can share this callback.
+4. Replace `PROJECT_HOST` throughout this guide with the hostname from that URL, for example `abc123.mojobase.dev`. The full redirect must match exactly, with no trailing slash, fragment or extra query parameters.
+
+```text
+https://PROJECT_HOST/auth/mobile/callback
+```
+
+Only register apps you control. Android delegates link handling for the host to the signed package. Restrict the manifest to the callback path. The Apple file limits matching to that path. Package IDs, signing certificate fingerprints and Apple app identifiers are public. Keep private keys, keystores, admin keys and Google client secrets out of the dashboard fields and app code. Use a separate project for debug builds.
+
+## 2A. Configure Android App Links
+
+Use the **applicationId** of the installed variant, including any flavor suffix. A Kotlin namespace can differ. For Google Play builds, copy the SHA-256 fingerprint of the **app signing key certificate** from Play Console under App signing. The upload certificate can be different. For a locally signed release, inspect the certificate with the command below. Enter passwords only at the prompt.
+
+```bash
+keytool -list -v -keystore release.jks -alias release
+```
+
+Copy the SHA-256 value, excluding its label. Enter one fingerprint per line. Mojobase accepts up to ten, with or without colons. During signing key rotation, keep the old and new fingerprints while both versions are supported.
+
+Add this filter inside your exported callback activity in `AndroidManifest.xml`. Keep the launcher filter separate. The activity must accept external intents (`android:exported="true"`).
+
+```xml
+<intent-filter android:autoVerify="true">
+  <action android:name="android.intent.action.VIEW" />
+  <category android:name="android.intent.category.DEFAULT" />
+  <category android:name="android.intent.category.BROWSABLE" />
+  <data android:scheme="https"
+        android:host="PROJECT_HOST"
+        android:path="/auth/mobile/callback" />
+</intent-filter>
+```
+
+Read `intent.data` in `onCreate` for a cold launch. Handle `intent.data` from the new intent in `onNewIntent` when Android reuses an activity. Send both through the same validation and exchange function in step 3. Treat incoming intents as untrusted, even with verification enabled.
+
+### Verify Android on a device
+
+```bash
+curl -i https://PROJECT_HOST/.well-known/assetlinks.json
+adb shell pm set-app-links --package com.example.app 0 all
+adb shell pm verify-app-links --re-verify com.example.app
+# Wait a few minutes, then check for PROJECT_HOST with status verified.
+adb shell pm get-app-links com.example.app
+adb shell am start -W -a android.intent.action.VIEW -c android.intent.category.BROWSABLE -d https://PROJECT_HOST/auth/mobile/callback
+```
+
+Expect HTTP 200, JSON, no redirect, and the installed package and certificate. Use the adb commands on an Android 12+ test device with your package name. The reset clears link preferences for that package. The last command should open the app without signing anyone in. If a browser opens, check **Open supported links** in the app's system settings and compare the installed signing certificate with the published file.
+
+See [Android's association file format](https://developer.android.com/training/app-links/configure-assetlinks) and [verification commands](https://developer.android.com/training/app-links/verify-applinks).
+
+## 2B. Configure iOS Universal Links
+
+1. Enter the explicit bundle ID, such as `com.example.app`, and the ten-character App ID prefix. Use the prefix from the signed `application-identifier` entitlement. It often matches the Team ID, but older or transferred apps can differ. For `ABCDE12345.com.example.app`, enter `ABCDE12345` and `com.example.app` separately.
+2. Enable **Associated Domains** for the App ID. In Xcode, select the app target, open **Signing & Capabilities**, add **Associated Domains** and add this entry without a scheme, path or trailing slash.
+
+```text
+applinks:PROJECT_HOST
+```
+
+3. Rebuild with a provisioning profile that includes the entitlement. Handle the URL in SwiftUI's `.onOpenURL` or use `NSUserActivityTypeBrowsingWeb` and `webpageURL` in UIKit. With scenes, inspect `connectionOptions.userActivities` on launch and `scene(_:continue:)` while running.
+4. Check the public response before installing the signed build.
+
+```bash
+curl -i https://PROJECT_HOST/.well-known/apple-app-site-association
+```
+
+Expect HTTP 200 with JSON and no redirect. Under `applinks.details`, check `appIDs` for the full signed identifier and `components` for the callback path. There is no `.json` extension. Apple caches associations, so an origin update may take time to reach devices.
+
+On a physical device, paste the callback URL into Notes and long-press it. Choose your app. Test with the app closed and open. Typing into Safari's address bar or navigating within the same domain can keep you in Safari. A bare callback must never create a session. See [Associated Domains](https://developer.apple.com/documentation/xcode/supporting-associated-domains) and [Apple's troubleshooting guide](https://developer.apple.com/documentation/technotes/tn3155-debugging-universal-links).
+
+## 3. Start sign-in and receive the callback
+
+Generate a new verifier for every attempt. Keep one pending attempt per app installation. Store the verifier with the expected project and start time in protected storage that survives app suspension, such as the iOS Keychain or storage encrypted with an Android Keystore key. Discard it on cancellation, expiry or completion.
+
+The following pseudocode uses URL-safe Base64 without padding. Hash the verifier string, not the original random bytes. Use a cryptographically secure random generator.
+
+```text
+verifier = base64urlNoPadding(secureRandomBytes(32))
+challenge = base64urlNoPadding(SHA256(ASCII(verifier)))
+callback = "https://PROJECT_HOST/auth/mobile/callback"
+savePending(verifier, callback, now)
+query = encodeQuery({redirect_uri: callback, code_challenge: challenge})
+response = GET("https://PROJECT_HOST/api/auth/oauth/google?" + query)
+openSystemBrowser(response.authUrl)
+```
+
+Use a URL builder to encode each value once. Check the HTTP result before opening the returned HTTPS Google URL in Android Custom Tabs or the iOS system browser. Avoid embedded WebViews. For the hosted login screen instead, open `https://PROJECT_HOST/auth/sign-in` with the same two query parameters. Google returns to Mojobase first. Mojobase then sends the browser to your registered link.
+
+```text
+https://PROJECT_HOST/auth/mobile/callback?insforge_code=ONE_TIME_CODE
+```
+
+Validate the parsed URL before using any parameters. Require HTTPS, your exact project host, the default port and the exact path. Reject credentials, fragments, duplicate code parameters, missing pending attempts and expired attempts. Handle `error` as a failed sign-in. Never trust an incoming URL to choose the exchange server.
+
+Read **insforge_code** and atomically claim the pending attempt once, even if two lifecycle handlers run. Within five minutes of code issuance, send the code and original verifier over HTTPS to your fixed project URL.
+
+```http
+POST /api/auth/oauth/exchange?client_type=mobile HTTP/1.1
+Host: PROJECT_HOST
+Content-Type: application/json
+
+{"code":"ONE_TIME_CODE","code_verifier":"ORIGINAL_VERIFIER"}
+```
+
+Check for a successful response with `user`, `accessToken` and `refreshToken`. Store tokens securely and clear the pending attempt. Confirm the signed-in identity with the following request. Use the returned user ID to associate application data.
+
+```http
+GET /api/auth/sessions/current HTTP/1.1
+Host: PROJECT_HOST
+Authorization: Bearer ACCESS_TOKEN
+```
+
+Never put the verifier in the browser URL. Exclude URLs, tokens and authorization headers from logs, analytics and crash reports. If the browser handles the link, the host may receive the short-lived code. The fallback clears the query from browser history and asks the user to retry. It cannot complete the exchange without the verifier.
+
+## 4. Test and maintain the integration
+
+| Check | Expected result or fix |
+| --- | --- |
+| Signed release, app closed and then already open | Google returns to the app once. The session endpoint identifies the same account in both runs. |
+| Cancel consent, then retry | No session on cancel. Generate a new verifier for the retry. |
+| Missing verifier, replayed or expired code | No new session. Clear the attempt and start again. |
+| File returns 404 | Check the project host and save that platform's registration. Each file is disabled independently until configured. |
+| Link stays in the browser | Check the OS verification steps above, device preferences, cached associations and the installed build. Never ask users to paste a code. |
+| Settings changed while editing | Reload and review both platforms before saving again. |
+| Existing web login | Test the previous web redirect separately. Its configuration is independent of these registrations. |
+
+To stop publishing a registration, open **Mobile apps**, select the platform and remove the app. Verify its file returns 404. Removing the last registration disables the mobile fallback and automatic callback approval. Devices may retain cached associations. Removal does not revoke existing sessions. Review any independently configured redirect rules separately.

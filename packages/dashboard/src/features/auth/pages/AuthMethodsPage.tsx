@@ -9,6 +9,7 @@ import {
   type OAuthDialogMode,
 } from '#features/auth/components';
 import { useOAuthConfig } from '#features/auth/hooks/useOAuthConfig';
+import { MobileAppsCard } from '#features/auth/components/MobileAppsCard';
 import { useCustomOAuthConfig } from '#features/auth/hooks/useCustomOAuthConfig';
 import { useConfirm } from '#lib/hooks/useConfirm';
 import {
@@ -221,6 +222,7 @@ export default function AuthMethodsPage() {
       <div className="min-h-0 flex-1 overflow-y-auto px-6 pb-6 sm:px-10">
         <div className="mx-auto flex w-full max-w-[1024px] flex-col gap-1">
           <HostedSignInCard />
+          <MobileAppsCard />
 
           <h2 className="mt-7 pb-2 text-base font-medium leading-6 text-foreground">
             {t('auth.signInMethods', { defaultValue: 'Sign-in methods' })}

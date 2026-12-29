@@ -7,6 +7,7 @@ import { fileURLToPath } from 'url';
 import fs from 'fs';
 import authRouter from '@/api/routes/auth/index.routes.js';
 import hostedAuthPagesRouter from '@/api/routes/hosted-auth/index.routes.js';
+import { mobileAdmin, mobilePublic } from '@/api/routes/auth/mobile-links.routes.js';
 import databaseRouter from '@/api/routes/database/index.routes.js';
 import { storageRouter } from '@/api/routes/storage/index.routes.js';
 import { metadataRouter } from '@/api/routes/metadata/index.routes.js';
@@ -215,6 +216,7 @@ export async function createApp() {
   };
 
   app.get('/.well-known/jwks.json', jwksHandler);
+  app.use(mobilePublic);
   apiRouter.get('/.well-known/jwks.json', jwksHandler);
 
   apiRouter.get('/health', (_req: Request, res: Response) => {
@@ -228,6 +230,7 @@ export async function createApp() {
   });
 
   // Mount all routes
+  apiRouter.use('/auth/mobile-links', mobileAdmin);
   apiRouter.use('/auth', authRouter);
   apiRouter.use('/database', databaseRouter);
   apiRouter.use('/storage', storageRouter);

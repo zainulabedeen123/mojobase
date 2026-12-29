@@ -473,6 +473,12 @@ test('documentation site is served under /docs', async () => {
   assert.ok(content.includes('insforge_code'));
   assert.ok(content.includes('code_verifier'));
   assert.ok(!content.includes('mojobase_code'));
+  const mobile = '/docs/core-concepts/authentication/mobile-links';
+  assert.ok(content.includes(mobile));
+  const links = await (await fetch(BASE + mobile)).text();
+  for (const term of ['assetlinks.json', 'apple-app-site-association', 'client_type=mobile']) {
+    assert.ok(links.includes(term));
+  }
   const index = await fetch(BASE + '/docs/search-index.json');
   assert.equal(index.status, 200);
   assert.ok((await index.text()).includes('authentication/social-login'));

@@ -11,6 +11,13 @@ import {
 import { URL } from 'url';
 import { isHostedAuthUrl, isLoopbackUrl } from '@/services/auth/hosted-auth-urls.js';
 import {
+  callbackPath,
+  emptyMobileLinks,
+  mobileCallback,
+  mobileLinksSchema,
+  type MobileLinks,
+} from './mobile-links.js';
+import {
   emailProviderNotConfiguredError,
   hasAvailableEmailProvider,
   lockEmailProviderConfiguration,
@@ -36,6 +43,26 @@ export class AuthConfigService {
       this.pool = DatabaseManager.getInstance().getPool();
     }
     return this.pool;
+  }
+
+  async getMobileLinks(): Promise<MobileLinks> {
+    const result = await this.getPool().query('SELECT mobile_links FROM auth.config LIMIT 1');
+    return mobileLinksSchema.parse(result.rows[0]?.mobile_links ?? emptyMobileLinks);
+  }
+
+  async updateMobileLinks(previous: MobileLinks, next: MobileLinks): Promise<boolean> {
+    const pool = this.getPool();
+    await pool.query('INSERT INTO auth.config DEFAULT VALUES ON CONFLICT DO NOTHING');
+    const result = await pool.query(
+      'UPDATE auth.config SET mobile_links = $1::jsonb WHERE COALESCE(mobile_links, $2::jsonb) = $3::jsonb',
+      [JSON.stringify(next), JSON.stringify(emptyMobileLinks), JSON.stringify(previous)]
+    );
+    return result.rowCount === 1;
+  }
+
+  private async mobileLinksEnabled(): Promise<boolean> {
+    const links = await this.getMobileLinks();
+    return !!(links.android || links.ios);
   }
 
   /**
@@ -471,6 +498,9 @@ export class AuthConfigService {
    * default for better developer experience).
    */
   async validateRedirectUrl(urlStr: string): Promise<boolean> {
+    if (urlStr.endsWith(callbackPath) && urlStr === mobileCallback()) {
+      return this.mobileLinksEnabled();
+    }
     // The hosted auth pages redirect to themselves (email links, test sign-ins).
     if (isHostedAuthUrl(urlStr)) {
       return true;
@@ -503,6 +533,9 @@ export class AuthConfigService {
    * (local development) and the hosted pages themselves.
    */
   async validateHostedRedirectUrl(urlStr: string): Promise<boolean> {
+    if (urlStr.endsWith(callbackPath) && urlStr === mobileCallback()) {
+      return this.mobileLinksEnabled();
+    }
     if (isHostedAuthUrl(urlStr) || isLoopbackUrl(urlStr)) {
       return true;
     }
