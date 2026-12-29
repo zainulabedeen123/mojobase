@@ -461,6 +461,13 @@ test('documentation site is served under /docs', async () => {
   assert.equal((await fetch(BASE + '/docs/quickstart/')).status, 200);
   assert.equal((await fetch(BASE + '/docs/assets/docs.css')).status, 200);
   const guide = '/docs/core-concepts/authentication/social-login';
+  for (const suffix of ['', '/']) {
+    const overview = await fetch(BASE + '/docs/core-concepts/authentication' + suffix);
+    assert.equal(overview.url, BASE + '/docs/core-concepts/authentication/overview');
+    const html = await overview.text();
+    assert.match(html, /<h1>Authentication<\/h1>/);
+    assert.ok(html.includes(`href="${guide}">Social login with Google</a>`));
+  }
   const content = await (await fetch(BASE + guide)).text();
   assert.match(content, /<h1>Add Google sign-in to your app<\/h1>/);
   assert.ok(content.includes('insforge_code'));

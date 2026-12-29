@@ -193,6 +193,10 @@ export const PATCHES = {
   ],
   'core-concepts/authentication/overview': [
     [
+      'Use InsForge Authentication',
+      '<Tip>\n  **[Social login with Google](/core-concepts/authentication/social-login)** — Enable Google, set your redirect URL and try a working demo. Choose the hosted sign-in page or add a Google button to your app.\n</Tip>\n\nUse InsForge Authentication',
+    ],
+    [
       '### OAuth providers',
       '### OAuth providers\n\n[Add Google sign-in to your app](/core-concepts/authentication/social-login) with the hosted page or a custom button. Try the working Node.js demo, then integrate with the SDK or HTTP.',
     ],
