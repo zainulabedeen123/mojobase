@@ -479,6 +479,12 @@ test('documentation site is served under /docs', async () => {
   for (const term of ['assetlinks.json', 'apple-app-site-association', 'client_type=mobile']) {
     assert.ok(links.includes(term));
   }
+  const sdk = await (await fetch(BASE + '/docs/sdks/typescript/get-started')).text();
+  for (const page of [sdk, content]) {
+    assert.ok(page.includes('npm install @mojobase/sdk'));
+    assert.ok(!page.includes('1.2.0-beta.0'));
+  }
+  assert.ok(sdk.includes('@mojobase/sdk/mobile'));
   const index = await fetch(BASE + '/docs/search-index.json');
   assert.equal(index.status, 200);
   assert.ok((await index.text()).includes('authentication/social-login'));

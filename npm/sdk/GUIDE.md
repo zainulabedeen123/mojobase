@@ -1,20 +1,17 @@
 # Mojobase JavaScript and TypeScript SDK
 
-Use `@mojobase/sdk` in a browser, Node server or React Native app. This guide targets **1.2.0-beta.0**. The SDK sends requests to your existing project. Installation does not run migrations, create accounts or change provider settings.
+Use `@mojobase/sdk` in a browser, Node server or React Native app. This guide targets **1.2.0**. The SDK sends requests to your existing project. Installation does not run migrations, create accounts or change provider settings.
 
-## Install or try it in isolation
+## Install the stable SDK
 
-From a new app directory, install the exact beta once published. Pin it and commit the lockfile.
-
-```bash
-npm install --save-exact @mojobase/sdk@1.2.0-beta.0
-```
-
-To test before publication, copy the release archive into your app and install it directly. Commit the archive or make it available to your CI builder if you keep a file dependency.
+Run this in your app directory. The [npm package](https://www.npmjs.com/package/@mojobase/sdk) includes TypeScript definitions, mobile sign-in and server-side helpers.
 
 ```bash
-npm install ./mojobase-sdk-1.2.0-beta.0.tgz
+npm install @mojobase/sdk
+npm ls @mojobase/sdk
 ```
+
+The first stable version is `1.2.0`. If you previously installed the beta or a local archive, run the same install command and confirm the version with `npm ls`. Commit the updated manifest and lockfile together. Use `npm ci` for repeatable builds. To pin this exact release use `npm install --save-exact @mojobase/sdk@1.2.0`.
 
 To build your own archive, clone [the source](https://github.com/zainulabedeen123/mojobase), open `npm/sdk`, then run `npm ci`, `npm run typecheck`, `npm run test:run`, `npm run build`, `npm run smoke` and `npm pack`. Use Node 22 or 24 for this workflow. TypeScript consumers should use module resolution `bundler`, `node16` or `nodenext` for subpath exports.
 
@@ -260,10 +257,10 @@ The server example reads existing session cookies. Configure your sign-in and re
 
 ## Migration and release checks
 
-Existing REST integrations and `@insforge/sdk` applications can stay on their current versions. Try this beta on a separate branch with a test project. Replace the import in one integration at a time. Keep the same project origin and public key. The legacy client and error class names remain available. Avoid running two callback handlers on the same page. Allow for a fresh login when changing session storage.
+Existing REST integrations and `@insforge/sdk` applications can stay on their current versions. Try the SDK on a separate branch with a test project. Replace the import in one integration at a time. Keep the same project origin and public key. The legacy client and error class names remain available. Avoid running two callback handlers on the same page. Allow for a fresh login when changing session storage.
 
 - Verify sign-in, account isolation, logout, reload, token expiry and access denied cases.
 - Test both signed platforms with the app terminated and already running. Try cancellation, airplane mode, a second delivery and a callback for another project.
 - If the browser stays on the fallback page, verify the installed signing identity, supported link preferences and Apple association cache. Do not copy codes manually.
-- If npm returns 404 for a prerelease, check the exact version and registry, or install the archive. If a native bundler requests Node crypto, check the installed version and Metro's React Native export resolution.
+- If npm cannot find the package, check the exact version and registry, or install the archive. If a native bundler requests Node crypto, check the installed version and Metro's React Native export resolution.
 - To roll back, restore the previous imports, package manifest and lockfile and run `npm ci`. No project schema rollback is required. Remove mobile registrations only if no released app still needs them.

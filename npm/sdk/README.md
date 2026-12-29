@@ -20,16 +20,16 @@ Official TypeScript/JavaScript SDK for [Mojobase](https://github.com/zainulabede
 
 ## Installation
 
-For the mobile beta, follow the [installation and integration guide](https://github.com/zainulabedeen123/mojobase/blob/main/npm/sdk/GUIDE.md). It includes secure storage, Google login, returning from the browser and restoring sessions. The archive includes an Expo example in examples/expo/App.tsx.
+For mobile sign-in, follow the [installation and integration guide](https://github.com/zainulabedeen123/mojobase/blob/main/npm/sdk/GUIDE.md). It includes secure storage, Google login, returning from the browser and restoring sessions. The archive includes an Expo example in examples/expo/App.tsx.
 
 ```bash
-npm install --save-exact @mojobase/sdk@1.2.0-beta.0
+npm install @mojobase/sdk
 ```
 
 Or with yarn:
 
 ```bash
-yarn add @mojobase/sdk@1.2.0-beta.0
+yarn add @mojobase/sdk
 ```
 
 ## Quick Start

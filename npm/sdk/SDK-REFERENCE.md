@@ -1,6 +1,6 @@
 # Mojobase SDK Reference
 
-For the mobile beta, see [Google sign-in, verified callbacks and session renewal](GUIDE.md) and [the Expo app](examples/expo/App.tsx).
+For mobile integration, see [Google sign-in, verified callbacks and session renewal](GUIDE.md) and [the Expo app](examples/expo/App.tsx).
 
 ## Install
 

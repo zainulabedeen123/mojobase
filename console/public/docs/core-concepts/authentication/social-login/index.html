@@ -86,13 +86,8 @@ node server.mjs https://your-project.mojobase.dev</code></pre></div><ol>
 </ol>
 <p>The demo binds to the local machine. A ten-minute HTTP-only cookie identifies a short-lived record in memory. The server discards the refresh token, so a new login is expected after expiry or a restart. Signing out clears the demo session and leaves your Google account signed in. For production, follow the session guidance below.</p>
 <h2 id="browser-sdk-setup"><a class="anchor" href="#browser-sdk-setup" aria-hidden="true" tabindex="-1">#</a>Browser SDK setup</h2>
-<p>See <a href="/docs/sdks/typescript/get-started">SDK setup and mobile login</a> for beta installation, Expo, Next.js and migration guidance.</p>
-<p>Use this path for React, Vue, Svelte or a JavaScript app with a bundler. If your app already has <code>@mojobase/sdk</code> with <code>redirectToSignIn</code>, skip the build. Otherwise build the package from <a href="https://github.com/zainulabedeen123/mojobase/tree/main/npm/sdk" rel="noopener" target="_blank">SDK source</a> in the cloned repository. This path works independently of public npm package availability.</p>
-<div class="code-block"><div class="code-head"><span class="code-title">bash</span><button class="copy-btn" type="button" aria-label="Copy code">Copy</button></div><pre><code class="hljs language-bash"><span class="hljs-comment"># From the repository root</span>
-<span class="hljs-built_in">cd</span> npm/sdk
-npm install
-npm run build
-npm pack</code></pre></div><p>From your <strong>app</strong> directory, install the archive. Use the filename printed by <code>npm pack</code>. For example, with a sibling checkout and SDK version 1.2.0-beta.0, run <code>npm install ../mojobase/npm/sdk/mojobase-sdk-1.2.0-beta.0.tgz</code>. Make the same archive available to your CI builder if it installs from a local path.</p>
+<p>In your React, Vue, Svelte or other JavaScript app, install the stable package from npm.</p>
+<div class="code-block"><div class="code-head"><span class="code-title">bash</span><button class="copy-btn" type="button" aria-label="Copy code">Copy</button></div><pre><code class="hljs language-bash">npm install @mojobase/sdk</code></pre></div><p>See <a href="/docs/sdks/typescript/get-started">SDK setup and mobile login</a> for Expo, Next.js and migration guidance.</p>
 <p>Create one client per browser app. The following Vite example uses two public values in <code>.env.local</code>. Restart your development server after setting them.</p>
 <div class="code-block"><div class="code-head"><span class="code-title">text</span><button class="copy-btn" type="button" aria-label="Copy code">Copy</button></div><pre><code class="hljs language-text">VITE_MOJOBASE_URL=https://your-project.mojobase.dev
 VITE_MOJOBASE_ANON_KEY=anon_replace_me</code></pre></div><div class="code-block"><div class="code-head"><span class="code-title">javascript</span><button class="copy-btn" type="button" aria-label="Copy code">Copy</button></div><pre><code class="hljs language-javascript"><span class="hljs-comment">// src/auth.js — import this module on the login and callback pages.</span>

@@ -62,14 +62,14 @@ backups and read the SDK docs. Tools: `list_projects`, `create_project`, `get_pr
 
 ## Using it from your apps
 
-For new JavaScript and TypeScript apps see the [Mojobase SDK beta guide](npm/sdk/GUIDE.md) and [Expo Google sign-in example](npm/sdk/examples/expo/App.tsx). Existing InsForge SDK and REST clients remain supported. To continue using the existing compatible client, point it at your Mojobase URL.
+For new JavaScript and TypeScript apps see the [Mojobase SDK guide](npm/sdk/GUIDE.md) and [Expo Google sign-in example](npm/sdk/examples/expo/App.tsx). Existing InsForge SDK and REST clients remain supported. Install the stable SDK and supply your project URL and public anon key.
 
 ```bash
-npm install @insforge/sdk
+npm install @mojobase/sdk
 ```
 
 ```ts
-import { createClient } from '@insforge/sdk';
+import { createClient } from '@mojobase/sdk';
 const mojobase = createClient({ baseUrl: 'https://api.your-domain.dev', anonKey: '<anon key>' });
 ```
 

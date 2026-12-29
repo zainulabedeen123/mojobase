@@ -93,7 +93,7 @@ function readSource(slug) {
       '---',
       'title: "Mojobase JavaScript and TypeScript SDK"',
       'sidebarTitle: "SDK setup and mobile login"',
-      'description: "Install the beta, connect a project and implement Google sign-in in web and Expo apps."',
+      'description: "Install the stable SDK, connect a project and implement Google sign-in in web and Expo apps."',
       '---',
       guide.slice(guide.indexOf('\n')),
     ].join('\n');
