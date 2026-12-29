@@ -153,4 +153,26 @@ describe('seedBackend secret initialization', () => {
       isReserved: true,
     });
   });
+
+  it('never writes the API key or anon key to the logs', async () => {
+    mockIsCloudEnvironment.mockReturnValue(false);
+    mockGetSecretByKey.mockResolvedValue(null);
+    mockInitializeApiKey.mockResolvedValueOnce('ik_0123456789abcdef');
+    mockInitializeAnonKey.mockResolvedValueOnce('anon_fedcba9876543210');
+
+    const { default: logger } = await import('../../src/utils/logger.js');
+    const { seedBackend } = await import('../../src/utils/seed.js');
+
+    await seedBackend();
+
+    const logged = JSON.stringify(
+      [logger.info, logger.warn, logger.error, logger.debug].flatMap(
+        (fn) => vi.mocked(fn).mock.calls
+      )
+    );
+    // Reached the end of setup, so every startup message was checked.
+    expect(logged).toContain('Setup complete');
+    expect(logged).not.toContain('0123456789abcdef');
+    expect(logged).not.toContain('fedcba9876543210');
+  });
 });

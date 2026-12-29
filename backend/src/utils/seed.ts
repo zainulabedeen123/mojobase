@@ -181,7 +181,7 @@ export async function seedBackend(): Promise<void> {
     logger.info(`\n🚀 Mojobase Backend Starting...`);
 
     // Initialize API key (from env or generate)
-    const apiKey = await secretService.initializeApiKey();
+    await secretService.initializeApiKey();
 
     // Self-hosted OpenRouter env values are bootstrap inputs. Seed them once so
     // runtime reads and dashboard edits share the encrypted secret store.
@@ -233,7 +233,7 @@ export async function seedBackend(): Promise<void> {
     // Add ANON_KEY for client SDKs and public edge function access.
     // Seeds from ACCESS_ANON_KEY env or generates an opaque `anon_...` key,
     // migrating any legacy JWT-format value left behind by older deployments.
-    const anonKey = await secretService.initializeAnonKey();
+    await secretService.initializeAnonKey();
 
     // Add INSFORGE_BASE_URL for edge functions to call back to API
     const existingBaseUrlSecret = await secretService.getSecretByKey('INSFORGE_BASE_URL');
@@ -266,10 +266,9 @@ export async function seedBackend(): Promise<void> {
     await secretService.initializeJwtKeyPair();
     await TokenManager.getInstance().ensureKeysLoaded();
 
-    logger.info(`API key generated: ${apiKey}`);
-    logger.info(`Anon key generated: ${anonKey}`);
+    // Never log the keys themselves: anyone who can read the logs would get admin access.
     logger.info(`Setup complete:
-      - Save this API key for your apps!
+      - Your API key and anon key are in the dashboard
       - Dashboard: http://localhost:7131
       - API: http://localhost:7130/api
     `);

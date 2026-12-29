@@ -87,7 +87,7 @@ fi
 
 # 5. Get API Key
 print_info "5. Getting API Key"
-# First try environment variable or docker logs
+# First try the environment variable
 API_KEY=$(get_admin_api_key)
 
 # If that fails, try to get it via the API endpoint
