@@ -26,6 +26,9 @@ export MOJOBASE_TAG=<image tag from the "Publish Mojobase images" workflow, e.g.
 # On the server: secrets go in /opt/mojobase/platform.env (chmod 600), never in the compose file
 #   CONSOLE_SECRET=<openssl rand -hex 32>   keep it: it encrypts project secrets
 #   RESEND_API_KEY=re_...                   optional: enables all email (see below)
+# These go in the compose project's own environment instead (its environment box in Docker
+# Manager, or a .env file beside docker-compose.yml). Set in platform.env they have no effect:
+#   ADMIN_EMAILS=you@example.com            optional: platform admins
 #   GOOGLE_AUTH_CLIENT_ID=...               optional: Google sign-in for every project (see below)
 #   GOOGLE_AUTH_CLIENT_SECRET=...
 #   GOOGLE_DRIVE_CLIENT_ID=...              optional: offsite backups to Google Drive (see Backups)
@@ -57,8 +60,7 @@ New projects start with it switched on; owners of existing projects add it in th
    While the app is in "Testing", only listed test users can sign in, so publish it.
 2. Create an **OAuth client ID** of type *Web application* with the authorized redirect URI
    `https://mojobase.dev/api/auth/google/callback` (`CONSOLE_ORIGIN` + `/api/auth/google/callback`).
-3. Put both values in `/opt/mojobase/platform.env` and recreate the console
-   (`docker compose -f deploy/platform/docker-compose.yml up -d --force-recreate console`). It then
+3. Put both values in the compose project's environment (see Deploy) and redeploy it. The console then
    updates every project's stack, which restarts each project once.
 
 Google sends people back to the console, which checks the identity and passes it to the project
@@ -118,8 +120,8 @@ server or a private network, set `ALLOW_PRIVATE_S3_ENDPOINTS=1` (this also allow
    `https://<console domain>/api/backups/gdrive/callback` (here
    `https://mojobase.dev/api/backups/gdrive/callback`, i.e. `CONSOLE_ORIGIN` +
    `/api/backups/gdrive/callback`).
-3. Put `GOOGLE_DRIVE_CLIENT_ID` and `GOOGLE_DRIVE_CLIENT_SECRET` in `/opt/mojobase/platform.env`
-   and restart the console. Without them the project page shows Google Drive as "not
+3. Put `GOOGLE_DRIVE_CLIENT_ID` and `GOOGLE_DRIVE_CLIENT_SECRET` in the compose project's
+   environment (see Deploy) and redeploy it. Without them the project page shows Google Drive as "not
    configured on this server"; S3 destinations work regardless.
 
 #### Restoring from an offsite copy
