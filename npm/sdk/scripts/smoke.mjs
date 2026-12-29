@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 
 const temp = mkdtempSync(join(tmpdir(), 'mojobase-sdk-'));
 const npm = (args, cwd) =>
@@ -28,6 +28,38 @@ try {
   assert.ok(!pack.files.some((f) => /\.env|\.npmrc|\.pem$|\.test\.ts$/.test(f.path)));
   writeFileSync(join(temp, 'package.json'), '{"private":true}');
   npm(['install', '--no-audit', '--no-fund', '--ignore-scripts', './' + pack.filename], temp);
+  writeFileSync(
+    join(temp, 'consumer.mts'),
+    `
+    import {createClient, type UserSchema} from '@mojobase/sdk';
+    import {mobileAuth, type MobileOptions} from '@mojobase/sdk/mobile';
+    import {createServerClient} from '@mojobase/sdk/ssr';
+    import {updateSession} from '@mojobase/sdk/ssr/middleware';
+    declare const options: MobileOptions;
+    const client = createClient({baseUrl:'https://example.org',isServerMode:true});
+    const user: UserSchema | null = await mobileAuth(client,options).restoreSession();
+    const id: string | undefined = user?.id;
+    // @ts-expect-error User IDs are strings.
+    const invalid: number = user!.id;
+    await client.auth.signInWithPassword({email:'qa@example.org',password:'placeholder'});
+    void createServerClient;
+    void updateSession;
+  `
+  );
+  execFileSync(
+    process.execPath,
+    [
+      resolve('node_modules/typescript/bin/tsc'),
+      '--strict',
+      '--target',
+      'es2022',
+      '--module',
+      'nodenext',
+      '--noEmit',
+      'consumer.mts',
+    ],
+    { cwd: temp, stdio: 'inherit' }
+  );
   const source = `
     import assert from 'node:assert/strict';
     import {createRequire} from 'node:module';

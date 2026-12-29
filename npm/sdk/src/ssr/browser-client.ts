@@ -2,7 +2,7 @@ import { InsForgeClient } from '../client';
 import { AuthChangeEvent } from '../lib/token-manager';
 import { InsForgeError, type AuthRefreshResponse, type InsForgeConfig } from '../types';
 import { isJwtExpiredOrExpiring } from '../lib/jwt';
-import { ERROR_CODES } from '@insforge/shared-schemas';
+import { ERROR_CODES } from '../lib/protocol';
 import { getAccessTokenCookieName, getBrowserCookie, type AuthCookieSettings } from './cookies';
 
 type BrowserAuth = Pick<

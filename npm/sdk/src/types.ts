@@ -1,6 +1,6 @@
 /**
  * InsForge SDK Types - only SDK-specific types here
- * Use @insforge/shared-schemas directly for API types
+ * API types are bundled with the SDK declarations.
  */
 
 import type { ErrorCode, UserSchema } from '@insforge/shared-schemas';

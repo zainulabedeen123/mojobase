@@ -22,9 +22,8 @@ import {
   cleanUrlParams,
 } from './helpers';
 
+import { ERROR_CODES, builtInProviders } from '../../lib/protocol';
 import {
-  ERROR_CODES,
-  oAuthProvidersSchema,
   type CreateUserRequest,
   type CreateUserResponse,
   type CreateSessionRequest,
@@ -472,9 +471,7 @@ export class Auth {
         code_challenge: codeChallenge,
       };
 
-      const isBuiltInProvider = oAuthProvidersSchema.options.includes(
-        providerKey as OAuthProvidersSchema
-      );
+      const isBuiltInProvider = builtInProviders.includes(providerKey);
       const oauthPath = isBuiltInProvider
         ? `/api/auth/oauth/${providerKey}`
         : `/api/auth/oauth/custom/${providerKey}`;

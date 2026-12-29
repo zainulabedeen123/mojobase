@@ -52,8 +52,19 @@ const webCrypto = {
   },
 };
 
+export interface MobileAuth {
+  readonly callbackURL: string;
+  signInWithGoogle(): Promise<void>;
+  handleURL(url: string): Promise<AuthRefreshResponse['user'] | null>;
+  restoreSession(): Promise<AuthRefreshResponse['user'] | null>;
+  refreshSession(): Promise<AuthRefreshResponse['user'] | null>;
+  cancel(): Promise<void>;
+  signOut(): Promise<void>;
+  stopAutoRefresh(): void;
+}
+
 /** Create one helper per project and keep it for the lifetime of the app. */
-export function mobileAuth(client: InsForgeClient, options: MobileOptions) {
+export function mobileAuth(client: InsForgeClient, options: MobileOptions): MobileAuth {
   const http = client.getHttpClient();
   const project = new URL(http.baseUrl);
   if (

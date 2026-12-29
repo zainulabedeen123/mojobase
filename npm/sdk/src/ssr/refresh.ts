@@ -1,5 +1,5 @@
 import { InsForgeError, type AuthRefreshResponse, type InsForgeConfig } from '../types';
-import { ERROR_CODES } from '@insforge/shared-schemas';
+import { ERROR_CODES } from '../lib/protocol';
 import {
   clearAuthCookieHeaders,
   getCookieValue,

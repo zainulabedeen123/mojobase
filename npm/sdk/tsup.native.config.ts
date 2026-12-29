@@ -7,6 +7,5 @@ export default defineConfig({
   format: ['cjs', 'esm'],
   splitting: false,
   clean: false,
-  noExternal: ['@insforge/shared-schemas', 'zod'],
   define: { __MOJOBASE_NATIVE__: 'true' },
 });

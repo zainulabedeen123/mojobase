@@ -8,13 +8,11 @@ export default defineConfig({
     'ssr/middleware': 'src/ssr/middleware.ts',
   },
   format: ['cjs', 'esm'],
-  dts: true,
+  dts: { resolve: true },
   splitting: false,
   sourcemap: true,
   clean: true,
   minify: false,
   define: { __MOJOBASE_NATIVE__: 'false' },
-  // The schema package only exports ESM, so CommonJS consumers cannot require it.
-  noExternal: ['@insforge/shared-schemas', 'zod'],
-  external: ['socket.io-client'],
+  external: ['socket.io-client', '@supabase/postgrest-js', 'zod'],
 });
