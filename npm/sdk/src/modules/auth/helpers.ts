@@ -10,6 +10,8 @@ import { InsForgeError } from '../../types';
 
 const PKCE_VERIFIER_KEY = 'insforge_pkce_verifier';
 
+declare const __MOJOBASE_NATIVE__: boolean;
+
 type WebCrypto = Pick<Crypto, 'getRandomValues' | 'subtle'>;
 
 async function getWebCrypto(): Promise<WebCrypto> {
@@ -23,7 +25,11 @@ async function getWebCrypto(): Promise<WebCrypto> {
     return webCrypto as WebCrypto;
   }
 
-  if (typeof process !== 'undefined' && process.versions?.node) {
+  if (
+    (typeof __MOJOBASE_NATIVE__ === 'undefined' || !__MOJOBASE_NATIVE__) &&
+    typeof process !== 'undefined' &&
+    process.versions?.node
+  ) {
     const { webcrypto } = await import('node:crypto');
     return webcrypto as unknown as WebCrypto;
   }

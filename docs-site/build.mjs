@@ -86,6 +86,18 @@ const linkOf = (slug) => (slug === 'introduction' ? BASE : `${BASE}/${slug}`);
 // ------------------------------------------------------------------ sources
 
 function readSource(slug) {
+  // The package and site share one consumer guide.
+  if (slug === 'sdks/typescript/get-started') {
+    const guide = fs.readFileSync(path.join(HERE, '../npm/sdk/GUIDE.md'), 'utf8');
+    return [
+      '---',
+      'title: "Mojobase JavaScript and TypeScript SDK"',
+      'sidebarTitle: "SDK setup and mobile login"',
+      'description: "Install the beta, connect a project and implement Google sign-in in web and Expo apps."',
+      '---',
+      guide.slice(guide.indexOf('\n')),
+    ].join('\n');
+  }
   const override = path.join(PAGES_DIR, slug + '.mdx');
   if (OVERRIDES.includes(slug) && fs.existsSync(override)) return fs.readFileSync(override, 'utf8');
   const p = path.join(DOCS, slug + '.mdx');
@@ -261,7 +273,7 @@ for (const slug of order) {
     ''
   );
   const description = rebrand(String(fm.description || ''));
-  body = rebrand(body);
+  if (slug !== 'sdks/typescript/get-started') body = rebrand(body);
   // added after rebranding on purpose: these name the real InsForge native SDKs
   if (/^sdks\/swift\//.test(slug)) body = NATIVE_NOTE('Swift') + body;
   if (/^sdks\/kotlin\//.test(slug)) body = NATIVE_NOTE('Kotlin') + body;

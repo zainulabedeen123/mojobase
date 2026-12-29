@@ -50,6 +50,7 @@ export const OVERRIDES = [
 
 // Pages to insert into the nav: [afterSlug, newSlug]
 export const NAV_INSERT = [
+  ['sdks/typescript/overview', 'sdks/typescript/get-started'],
   ['core-concepts/authentication/overview', 'core-concepts/authentication/social-login'],
   ['core-concepts/authentication/overview', 'core-concepts/authentication/mobile-links'],
   ['core-concepts/database/overview', 'core-concepts/database/connection-string'],

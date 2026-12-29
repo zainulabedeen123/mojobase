@@ -62,8 +62,7 @@ backups and read the SDK docs. Tools: `list_projects`, `create_project`, `get_pr
 
 ## Using it from your apps
 
-Mojobase speaks the InsForge API, so use the InsForge client libraries and point them at your
-Mojobase URL:
+For new JavaScript and TypeScript apps see the [Mojobase SDK beta guide](npm/sdk/GUIDE.md) and [Expo Google sign-in example](npm/sdk/examples/expo/App.tsx). Existing InsForge SDK and REST clients remain supported. To continue using the existing compatible client, point it at your Mojobase URL.
 
 ```bash
 npm install @insforge/sdk

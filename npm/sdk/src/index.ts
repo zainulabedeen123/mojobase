@@ -1,5 +1,5 @@
 /**
- * @insforge/sdk - TypeScript SDK for InsForge Backend-as-a-Service
+ * @mojobase/sdk - TypeScript SDK for Mojobase Backend-as-a-Service
  *
  * @packageDocumentation
  */

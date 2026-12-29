@@ -6,6 +6,8 @@ description: "Register a signed app, verify Android App Links or iOS Universal L
 
 After a user chooses a Google account in the system browser, the operating system can open your installed app at an HTTPS address. Mojobase hosts both verification files and a fallback page on your project's domain. You don't need a company website or a separate callback deployment.
 
+For Expo and React Native, follow the [Mojobase SDK setup and mobile login guide](/sdks/typescript/get-started) after registering your app. It handles PKCE, secure storage adapters, callback exchange and refresh.
+
 This guide uses **browser-based Google sign-in with PKCE**. You still need to configure your signed app to receive links. You can use the existing shared Google client. Leave the Google Cloud redirect URI and existing web redirects unchanged.
 
 ## 1. Register your app

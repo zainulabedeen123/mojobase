@@ -1,13 +1,18 @@
 {
   "name": "@mojobase/sdk",
-  "version": "1.1.0",
-  "description": "JavaScript/TypeScript client for Mojobase: Postgres database, auth, storage, edge functions, realtime and AI",
+  "version": "1.2.0-beta.0",
+  "description": "Mojobase JavaScript and TypeScript SDK for web, servers and mobile apps with Google sign-in, Postgres, storage, realtime, functions and AI",
   "main": "./dist/index.js",
   "module": "./dist/index.mjs",
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
+      "react-native": {
+        "import": "./dist/native.mjs",
+        "require": "./dist/native.js",
+        "default": "./dist/native.js"
+      },
       "import": "./dist/index.mjs",
       "require": "./dist/index.js"
     },
@@ -20,6 +25,11 @@
       "types": "./dist/ssr/middleware.d.ts",
       "import": "./dist/ssr/middleware.mjs",
       "require": "./dist/ssr/middleware.js"
+    },
+    "./mobile": {
+      "types": "./dist/mobile.d.ts",
+      "import": "./dist/mobile.mjs",
+      "require": "./dist/mobile.js"
     }
   },
   "files": [
@@ -28,10 +38,12 @@
     "NOTICE",
     "README.md",
     "SDK-REFERENCE.md",
-    "dist"
+    "dist",
+    "GUIDE.md",
+    "examples/expo/App.tsx"
   ],
   "scripts": {
-    "build": "tsup",
+    "build": "tsup && tsup --config tsup.native.config.ts",
     "build:tsc": "tsc && tsc --module commonjs --outDir dist/cjs",
     "build:tsc-only": "tsc",
     "dev": "tsup --watch",
@@ -44,7 +56,8 @@
     "lint:fix": "eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "typecheck": "tsc --noEmit && tsc -p tsconfig.type-tests.json"
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.type-tests.json",
+    "smoke": "node scripts/smoke.mjs"
   },
   "keywords": [
     "mojobase",
@@ -91,5 +104,6 @@
   },
   "publishConfig": {
     "access": "public"
-  }
+  },
+  "react-native": "./dist/native.js"
 }

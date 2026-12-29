@@ -53,3 +53,5 @@ Desktop.ini
 
 # Claude
 .claude/
+
+*.tgz

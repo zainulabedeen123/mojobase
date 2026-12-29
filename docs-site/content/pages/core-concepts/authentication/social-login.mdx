@@ -60,6 +60,8 @@ The demo binds to the local machine. A ten-minute HTTP-only cookie identifies a 
 
 ## Browser SDK setup
 
+See [SDK setup and mobile login](/sdks/typescript/get-started) for beta installation, Expo, Next.js and migration guidance.
+
 Use this path for React, Vue, Svelte or a JavaScript app with a bundler. If your app already has `@mojobase/sdk` with `redirectToSignIn`, skip the build. Otherwise build the package from [SDK source](https://github.com/zainulabedeen123/mojobase/tree/main/npm/sdk) in the cloned repository. This path works independently of public npm package availability.
 
 ```bash
@@ -70,7 +72,7 @@ npm run build
 npm pack
 ```
 
-From your **app** directory, install the archive. Use the filename printed by `npm pack`. For example, with a sibling checkout and SDK version 1.1.0, run `npm install ../mojobase/npm/sdk/mojobase-sdk-1.1.0.tgz`. Make the same archive available to your CI builder if it installs from a local path.
+From your **app** directory, install the archive. Use the filename printed by `npm pack`. For example, with a sibling checkout and SDK version 1.2.0-beta.0, run `npm install ../mojobase/npm/sdk/mojobase-sdk-1.2.0-beta.0.tgz`. Make the same archive available to your CI builder if it installs from a local path.
 
 Create one client per browser app. The following Vite example uses two public values in `.env.local`. Restart your development server after setting them.
 

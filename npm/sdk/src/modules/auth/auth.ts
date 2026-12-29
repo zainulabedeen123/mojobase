@@ -98,7 +98,7 @@ export class Auth {
       options.detectOAuthCallback === false ? Promise.resolve() : this.detectAuthCallback();
   }
 
-  private isServerMode(): boolean {
+  public isServerMode(): boolean {
     return !!this.options.isServerMode;
   }
 

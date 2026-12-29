@@ -4,6 +4,10 @@ const SENSITIVE_HEADERS = ['authorization', 'x-api-key', 'cookie', 'set-cookie']
 
 const SENSITIVE_BODY_KEYS = [
   'password',
+  'code',
+  'insforgecode',
+  'codeverifier',
+  'authurl',
   'token',
   'accesstoken',
   'refreshtoken',
